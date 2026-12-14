@@ -1,2 +1,264 @@
-# companionly
-Companionly - 18+ non-sexual social companionship booking platform (React + Express + MongoDB)
+# Companionly — Adult Social Companionship Booking Platform
+
+A full-stack, mobile-first booking platform where **verified adults (18+)** find companions for
+**non-sexual social activities** — coffee, dinner, movies, shopping, events, city tours and public
+social meetups.
+
+> **Community policy:** Companionly is strictly for social companionship. Sexual services,
+> solicitation, and anyone under 18 are not allowed and are removed permanently. Every meetup
+> happens in a public place and every request requires the other person's explicit consent.
+
+---
+
+## Tech stack
+
+| Layer    | Technology                                                                 |
+| -------- | -------------------------------------------------------------------------- |
+| Frontend | React 18 + Vite, Tailwind CSS, React Router, Axios, Framer Motion, React Icons, Socket.IO client |
+| Backend  | Node.js + Express, MongoDB + Mongoose, JWT, bcrypt, Multer, Socket.IO, Helmet, rate limiting, express-validator |
+| Realtime | Socket.IO (chat, read receipts, online status, typing indicator)            |
+
+---
+
+## Features
+
+**Accounts & security**
+- Member and Companion account types, 18+ age gate (client + server)
+- bcrypt password hashing, JWT sessions, role-based authorization
+- Email verification (6-digit code), resend, forgot/reset password, change password
+- Input validation, rate limiting, Helmet headers, upload type/size validation
+- Private email/phone — only visible to the owner and admins
+
+**Discovery**
+- Premium landing page, featured companions, popular cities, safety guidelines, testimonials
+- Search and filters: keyword, city, age range, interests, languages, availability, verified only
+- Shareable filter URLs, pagination, loading skeletons, empty and error states
+
+**Companions**
+- Rich profiles: photo + gallery, bio, interests, languages, hobbies, availability, verification badge
+- Connection requests that unlock chat, meetup requests, favourites, block, report
+- Visibility controls: hide profile, pause new requests, optional phone sharing
+
+**Bookings**
+- Meetup request form (date, time, activity, public location, message)
+- Statuses: pending → accepted / rejected / cancelled / completed
+- Companion must accept or decline — nothing is auto-confirmed
+- Upcoming meetups, booking history, response notes
+
+**Chat**
+- One-to-one real-time messaging over Socket.IO with REST fallback
+- Only between connected / booking-related members, blocked relationships are refused
+- Read receipts, online/offline presence, typing indicator, unread badges
+
+**Admin panel**
+- Separate role-protected dashboard: totals, male/female splits, bookings, reports
+- 6-month signup and booking analytics, top cities
+- Manage users, review companion verification, suspend/reactivate accounts
+- Handle reports (resolve/dismiss with notes), view every booking
+
+---
+
+## Project structure
+
+```
+.
+├── backend/
+│   ├── config/          # Mongo connection
+│   ├── controllers/     # auth, profile, booking, message, connection, admin
+│   ├── middleware/      # auth, uploads, validation, rate limits, errors
+│   ├── models/          # User, Booking, Message, Favorite, Report, Connection
+│   ├── routes/          # /api/auth, /api/profiles, /api/bookings, ...
+│   ├── scripts/smoke.js # API smoke test (24 checks)
+│   ├── uploads/         # uploaded + seeded images
+│   ├── utils/           # token, mailer, socket, age helpers
+│   ├── seed.js          # sample data (8 companions, 3 members, bookings, chats)
+│   ├── server.js
+│   └── .env / .env.example
+│
+└── frontend/
+    ├── src/components/  # navbar, profile cards, modals, dashboards, skeletons…
+    ├── src/context/     # auth, toast, socket providers
+    ├── src/hooks/       # debounce, favourites, document title
+    ├── src/pages/       # 26 pages (public, auth, member, companion, admin)
+    ├── src/services/    # axios client + typed endpoint helpers
+    ├── src/utils/       # constants, date/time helpers
+    ├── tailwind.config.js
+    └── vite.config.js   # proxies /api, /uploads, /socket.io to :5000
+```
+
+---
+
+## Getting started
+
+### Prerequisites
+- Node.js 18+ (tested on Node 25)
+- MongoDB running locally (tested on MongoDB 8) **or** a MongoDB Atlas URI
+- npm
+
+### 1. Backend
+
+```bash
+cd backend
+npm install
+
+# Configure environment
+cp .env.example .env        # Windows: copy .env.example .env
+# edit .env if your Mongo URI / port differ
+
+npm run seed:fresh          # creates sample data (wipes existing dev data)
+npm run dev                 # http://localhost:5000/api
+```
+
+`GET http://localhost:5000/api/health` should return `{ "success": true }`.
+
+### 2. Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Vite proxies `/api`, `/uploads` and Socket.IO to the backend on port 5000, so no extra
+configuration is needed for local development.
+
+### Demo accounts (created by the seed)
+
+| Role      | Email                     | Password        |
+| --------- | ------------------------- | --------------- |
+| Admin     | admin@companionly.test    | Admin@1234      |
+| Member    | arjun@example.com         | User@1234       |
+| Member    | rahul@example.com         | User@1234       |
+| Companion | priya@example.com         | Companion@1234  |
+| Companion | ananya@example.com        | Companion@1234  |
+
+Other seeded companions use `firstname@example.com` with `Companion@1234`.
+
+---
+
+## Environment variables (`backend/.env`)
+
+| Variable           | Description                                                        |
+| ------------------ | ------------------------------------------------------------------ |
+| `PORT`             | API port (default 5000)                                            |
+| `NODE_ENV`         | `development` / `production`                                       |
+| `CLIENT_URL`       | Allowed frontend origin (CORS)                                     |
+| `MONGO_URI`        | MongoDB connection string                                          |
+| `JWT_SECRET`       | Long random string — **change in production**                      |
+| `JWT_EXPIRES_IN`   | Token lifetime (default `7d`)                                      |
+| `MAX_UPLOAD_MB`    | Max image upload size                                              |
+| `SMTP_*`, `MAIL_FROM` | Optional SMTP. When empty, emails are printed to the server console |
+| `SHOW_DEV_CODES`   | Return verification/reset codes in API responses in development only |
+
+Frontend (optional, `frontend/.env`): `VITE_API_URL=/api`, `VITE_SOCKET_URL=http://localhost:5000`.
+
+### Using MongoDB Atlas
+
+Set `MONGO_URI` to your Atlas connection string, including a database name:
+
+```
+MONGO_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/companionly
+```
+
+- Add your IP to **Atlas → Network Access** (or allow `0.0.0.0/0` for local testing).
+- Some home routers/ISP resolvers refuse **SRV DNS lookups** (`querySrv ECONNREFUSED`).
+  The server detects this and automatically retries with public DNS (`8.8.8.8`, `1.1.1.1`).
+  You can override the list with `DNS_SERVERS=1.1.1.1,8.8.8.8`.
+- Never commit real credentials. `.env` is git-ignored; `.env.example` must contain placeholders only.
+
+### Email verification in development
+
+Without SMTP configured, verification and reset messages are printed in the backend terminal,
+and — when `SHOW_DEV_CODES=true` — the 6-digit code is also shown in a toast/banner in the app.
+Set `SHOW_DEV_CODES=false` for any deployment.
+
+---
+
+## API overview
+
+| Method | Endpoint                          | Description                          |
+| ------ | --------------------------------- | ------------------------------------ |
+| POST   | `/api/auth/register`              | Create account (18+ enforced)        |
+| POST   | `/api/auth/login`                 | JWT login                            |
+| GET    | `/api/auth/me`                    | Current profile                      |
+| POST   | `/api/auth/logout`                | Logout                               |
+| POST   | `/api/auth/verify-email`          | Verify 6-digit code                  |
+| POST   | `/api/auth/resend-verification`   | New code                             |
+| POST   | `/api/auth/forgot-password`       | Request reset link                   |
+| POST   | `/api/auth/reset-password`        | Set new password                     |
+| PUT    | `/api/auth/password`              | Change password                      |
+| GET    | `/api/profiles`                   | Search companions (filters + paging) |
+| GET    | `/api/profiles/meta`              | Cities / interests / languages       |
+| GET    | `/api/profiles/:id`               | Public profile                       |
+| PUT    | `/api/profiles/:id`               | Edit own profile                     |
+| POST   | `/api/profiles/upload`            | Upload photo (Multer)                |
+| POST   | `/api/profiles/:id/block`         | Toggle block                         |
+| POST   | `/api/profiles/:id/report`        | Report profile                       |
+| POST   | `/api/profiles/:id/favorite`      | Toggle favourite                     |
+| GET    | `/api/profiles/favorites`         | Saved companions                     |
+| POST   | `/api/bookings`                   | Send meetup request                  |
+| GET    | `/api/bookings/my`                | Requests I sent                      |
+| GET    | `/api/bookings/received`          | Requests I received (companion)      |
+| GET    | `/api/bookings/upcoming`          | Confirmed future meetups             |
+| GET    | `/api/bookings/:id`               | Single booking                       |
+| PUT    | `/api/bookings/:id/accept`        | Companion accepts                    |
+| PUT    | `/api/bookings/:id/reject`        | Companion declines                   |
+| PUT    | `/api/bookings/:id/cancel`        | Either party cancels                 |
+| PUT    | `/api/bookings/:id/complete`      | Mark completed (companion)           |
+| POST   | `/api/connections`                | Send connection request              |
+| GET    | `/api/connections/received`       | Received connections                 |
+| GET    | `/api/connections/sent`           | Sent connections                     |
+| PUT    | `/api/connections/:id/accept`     | Accept connection (unlocks chat)     |
+| PUT    | `/api/connections/:id/decline`    | Decline connection                   |
+| GET    | `/api/messages/conversations`     | Conversation list with unread counts |
+| GET    | `/api/messages/:userId`           | Thread (marks messages read)         |
+| POST   | `/api/messages`                   | Send message (REST fallback)         |
+| POST   | `/api/messages/:userId/read`      | Mark thread read                     |
+| GET    | `/api/messages/unread/count`      | Unread total                         |
+| GET    | `/api/admin/dashboard`            | Stats + analytics                    |
+| GET    | `/api/admin/users`                | Users (filters + paging)             |
+| PUT    | `/api/admin/users/:id/status`     | Verify / suspend / reactivate        |
+| GET    | `/api/admin/reports`              | Reports                              |
+| PUT    | `/api/admin/reports/:id`          | Resolve / dismiss                    |
+| GET    | `/api/admin/bookings`             | All bookings                         |
+
+Socket.IO events: `message:send`, `message:new`, `message:read`, `typing`, `presence:update`.
+
+---
+
+## Testing
+
+```bash
+# API end-to-end checks against a running backend (reseeds first)
+cd backend
+npm run smoke
+```
+
+The smoke test covers auth, 18+ gating, private-data protection, search, booking lifecycle,
+chat permissions, favourites, admin analytics and suspensions (24 checks).
+
+```bash
+cd frontend
+npm run build     # production build (verified)
+```
+
+---
+
+## Production notes
+
+1. Set `NODE_ENV=production`, a strong `JWT_SECRET`, `SHOW_DEV_CODES=false` and real SMTP credentials.
+2. Point `MONGO_URI` at your managed MongoDB instance.
+3. `npm run build` in `frontend` — the Express server automatically serves `frontend/dist` and
+   the SPA fallback, so the whole app runs on one origin/port.
+4. Serve behind HTTPS; set `CLIENT_URL` to your public origin and configure `VITE_SOCKET_URL`.
+5. Back up `backend/uploads/` (or move uploads to object storage).
+
+---
+
+## Deliberate scope notes
+
+- No payment module is included — the platform is for social meetups, and payments are never
+  processed through Companionly (a safety rule stated throughout the UI).
+- Seeded profile images are locally generated SVG avatars so the demo works offline; real
+  uploads are stored in `backend/uploads/`.
+- Email delivery is optional in development (codes are printed / returned in dev mode only).
