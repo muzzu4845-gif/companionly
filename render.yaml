@@ -7,10 +7,7 @@ services:
     branch: develop
     buildCommand: >-
       npm --prefix backend ci &&
-      npm --prefix frontend ci &&
-      VITE_API_URL=/api
-      VITE_SOCKET_URL=${RENDER_EXTERNAL_URL}
-      VITE_SITE_URL=${RENDER_EXTERNAL_URL}
+      npm --prefix frontend ci --include=dev &&
       npm --prefix frontend run build
     startCommand: npm --prefix backend start
     healthCheckPath: /api/health

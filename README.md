@@ -272,7 +272,15 @@ The Express server already serves `frontend/dist`, so the whole app can run on o
 
 1. Push this repository to GitHub and create a **Render Blueprint** from the repo. `render.yaml` is included.
    If GitHub OAuth is unavailable, create a Render Web Service from the **public Git repository URL**
-   (`https://github.com/muzzu4845-gif/companionly`) instead and copy the build/start commands from `render.yaml`.
+   (`https://github.com/muzzu4845-gif/companionly`) instead and copy the build/start commands below:
+   - Branch: `develop`
+   - Build: `npm --prefix backend ci && npm --prefix frontend ci --include=dev && npm --prefix frontend run build`
+   - Start: `npm --prefix backend start`
+   - Health check path: `/api/health`
+   - Instance type: Free
+
+   > `--include=dev` matters. Render sets `NODE_ENV=production` during the build, so a plain
+   > `npm ci` skips devDependencies and the build fails with `sh: 1: vite: not found`.
 2. Set the secret environment variables in Render:
    - `MONGO_URI` — your MongoDB Atlas connection string.
    - `BREVO_API_KEY` + `MAIL_FROM` — **email works on Render's free plan only through Brevo's
@@ -280,7 +288,9 @@ The Express server already serves `frontend/dist`, so the whole app can run on o
      account, verify your sender, then copy the API key. On a paid Render plan you can use
      `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` instead.
    - `JWT_SECRET` is generated automatically by the blueprint.
-3. Apply the blueprint. The build installs both packages, builds the frontend with `VITE_SITE_URL`/`VITE_SOCKET_URL` set to the Render URL, and starts `backend/server.js`.
+3. Apply the blueprint. The build installs both packages and builds the frontend; the backend serves
+   `frontend/dist` and generates `robots.txt`/`sitemap.xml` from the live request origin, so no
+   build-time URL configuration is required on a single-service deploy.
 4. Open `https://<service-name>.onrender.com`. Custom domains can be added in Render → Settings → Custom Domain; point the DNS record and set `CLIENT_URL` to the final HTTPS origin.
 5. Confirm email delivery with `npm run mail:test -- you@example.com` (or register a real account).
 6. Free instances sleep when idle (first request is slow) and have ephemeral disk space. Attach a persistent disk or object storage for real uploads.
@@ -309,7 +319,9 @@ Built in:
 
 After the first deployment:
 
-1. Set `VITE_SITE_URL` to the public HTTPS origin **before building** (the Render blueprint does this automatically from `RENDER_EXTERNAL_URL`).
+1. On the single-service Render deploy, `robots.txt`/`sitemap.xml` are generated at request time from
+   the public origin, so nothing needs setting before the build. For the split (Vercel) deploy, set
+   `VITE_SITE_URL` to the public HTTPS origin before building.
 2. Add the domain to **Google Search Console** → verify ownership → submit `https://your-domain/sitemap.xml`.
 3. Use **URL Inspection → Request indexing** for the home page and `/explore`.
 4. Repeat for **Bing Webmaster Tools**.
