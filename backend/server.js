@@ -134,6 +134,8 @@ app.get('/api/health', (_req, res) =>
     success: true,
     service: 'companion-booking-api',
     time: new Date().toISOString(),
+    // Render exposes the deployed commit, which makes verifying a rollout easy.
+    commit: process.env.RENDER_GIT_COMMIT ? process.env.RENDER_GIT_COMMIT.slice(0, 7) : undefined,
     // Non-secret summary so a deployment can be checked without shell access.
     mail: {
       configured: mailProvider() !== 'none' && mailProvider() !== 'console',
