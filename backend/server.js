@@ -121,6 +121,13 @@ if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
 
+// Seed avatars ship with the repository so demo/demo-data pages work on hosts
+// with an ephemeral filesystem (free Render instances wipe uploads on deploy).
+app.use(
+  '/uploads/seed',
+  express.static(path.join(__dirname, 'assets', 'seed'), { maxAge: '7d', fallthrough: true })
+);
+
 app.get('/api/health', (_req, res) =>
   res.json({ success: true, service: 'companion-booking-api', time: new Date().toISOString() })
 );
