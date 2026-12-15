@@ -129,7 +129,24 @@ app.use(
 );
 
 app.get('/api/health', (_req, res) =>
-  res.json({ success: true, service: 'companion-booking-api', time: new Date().toISOString() })
+  res.json({
+    success: true,
+    service: 'companion-booking-api',
+    time: new Date().toISOString(),
+    // Non-secret summary so a deployment can be checked without shell access.
+    mail: {
+      configured: Boolean(
+        process.env.BREVO_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER)
+      ),
+      provider: process.env.BREVO_API_KEY
+        ? 'brevo'
+        : process.env.SMTP_HOST
+          ? 'smtp'
+          : process.env.NODE_ENV === 'production'
+            ? 'none'
+            : 'console',
+    },
+  })
 );
 
 app.use('/api', apiLimiter);
