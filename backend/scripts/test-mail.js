@@ -1,5 +1,5 @@
 import '../config/env.js';
-import { sendMail } from '../utils/mailer.js';
+import { sendMail, mailProvider } from '../utils/mailer.js';
 
 /**
  * Send a real test email with the configured provider.
@@ -14,13 +14,16 @@ if (!to) {
   process.exit(1);
 }
 
-const provider = process.env.BREVO_API_KEY
-  ? 'Brevo HTTPS API'
-  : process.env.SMTP_HOST
-    ? `SMTP ${process.env.SMTP_HOST}:${process.env.SMTP_PORT || 587}`
-    : 'development console (no provider configured)';
+const provider = mailProvider();
+const labels = {
+  brevo: 'Brevo HTTPS API',
+  mailjet: 'Mailjet HTTPS API',
+  smtp: `SMTP ${process.env.SMTP_HOST}:${process.env.SMTP_PORT || 587}`,
+  none: 'none (production will fail)',
+  console: 'development console (no provider configured)',
+};
 
-console.log(`[mail:test] provider: ${provider}`);
+console.log(`[mail:test] provider: ${labels[provider]}`);
 console.log(`[mail:test] from:     ${process.env.MAIL_FROM || '(default)'}`);
 console.log(`[mail:test] to:       ${to}`);
 

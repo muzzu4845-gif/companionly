@@ -14,6 +14,7 @@ import { connectDB } from './config/db.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { initSocket } from './utils/socket.js';
+import { mailProvider } from './utils/mailer.js';
 import User from './models/User.js';
 
 import authRoutes from './routes/authRoutes.js';
@@ -135,16 +136,8 @@ app.get('/api/health', (_req, res) =>
     time: new Date().toISOString(),
     // Non-secret summary so a deployment can be checked without shell access.
     mail: {
-      configured: Boolean(
-        process.env.BREVO_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER)
-      ),
-      provider: process.env.BREVO_API_KEY
-        ? 'brevo'
-        : process.env.SMTP_HOST
-          ? 'smtp'
-          : process.env.NODE_ENV === 'production'
-            ? 'none'
-            : 'console',
+      configured: mailProvider() !== 'none' && mailProvider() !== 'console',
+      provider: mailProvider(),
     },
   })
 );
@@ -354,19 +347,20 @@ const start = async () => {
       console.log(`  Health → http://localhost:${PORT}/api/health`);
       console.log(`  Client → ${CLIENT_URL}`);
 
-      const mailReady = Boolean(
-        process.env.BREVO_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER)
-      );
-      if (!mailReady) {
-        const warning =
-          process.env.NODE_ENV === 'production'
-            ? 'No email provider configured - verification and reset emails will FAIL. Set BREVO_API_KEY or SMTP_*.'
-            : 'No email provider configured - emails print to this console (development mode).';
-        console.warn(`  Mail   → ${warning}`);
-      } else {
-        console.log(
-          `  Mail   → ${process.env.BREVO_API_KEY ? 'Brevo HTTPS API' : `SMTP ${process.env.SMTP_HOST}`}`
+      const provider = mailProvider();
+      const labels = {
+        brevo: 'Brevo HTTPS API',
+        mailjet: 'Mailjet HTTPS API',
+        smtp: `SMTP ${process.env.SMTP_HOST}`,
+      };
+      if (provider === 'none') {
+        console.warn(
+          '  Mail   → No provider configured - verification and reset emails will FAIL. Set BREVO_API_KEY or MAILJET_API_KEY/MAILJET_SECRET.'
         );
+      } else if (provider === 'console') {
+        console.warn('  Mail   → No provider configured - emails print to this console (development).');
+      } else {
+        console.log(`  Mail   → ${labels[provider]}`);
       }
       console.log('');
     });

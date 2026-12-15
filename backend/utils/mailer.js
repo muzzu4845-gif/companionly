@@ -4,6 +4,15 @@ let transporter = null;
 
 const hasSmtp = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 const hasBrevo = () => Boolean(process.env.BREVO_API_KEY);
+const hasMailjet = () => Boolean(process.env.MAILJET_API_KEY && process.env.MAILJET_SECRET);
+
+/** Which provider will be used, without revealing any secret. */
+export const mailProvider = () => {
+  if (hasBrevo()) return 'brevo';
+  if (hasMailjet()) return 'mailjet';
+  if (hasSmtp()) return 'smtp';
+  return process.env.NODE_ENV === 'production' ? 'none' : 'console';
+};
 
 const parseFrom = (value) => {
   const raw = String(value || 'Companionly <no-reply@companionly.test>').trim();
@@ -27,7 +36,7 @@ const getTransporter = () => {
     });
   } else if (process.env.NODE_ENV === 'production') {
     throw new Error(
-      'Email is not configured. Set BREVO_API_KEY (HTTPS API) or SMTP_HOST/SMTP_USER/SMTP_PASS in production.'
+      'Email is not configured. Set BREVO_API_KEY or MAILJET_API_KEY/MAILJET_SECRET (HTTPS APIs) in production.'
     );
   } else {
     // Development fallback: writes the message to stdout instead of sending it.
@@ -66,9 +75,62 @@ const sendWithBrevo = async ({ to, subject, text, html }) => {
   return response.json().catch(() => ({}));
 };
 
+/**
+ * Mailjet's HTTPS API. Same idea as Brevo: works on hosts that block outbound
+ * SMTP ports and only needs a verified sender address.
+ */
+const sendWithMailjet = async ({ to, subject, text, html }) => {
+  const sender = parseFrom(process.env.MAIL_FROM);
+  const auth = Buffer.from(
+    `${process.env.MAILJET_API_KEY}:${process.env.MAILJET_SECRET}`
+  ).toString('base64');
+
+  const response = await fetch('https://api.mailjet.com/v3.1/send', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      authorization: `Basic ${auth}`,
+    },
+    body: JSON.stringify({
+      Messages: [
+        {
+          From: { Email: sender.email, Name: sender.name },
+          To: [{ Email: to }],
+          Subject: subject,
+          TextPart: text,
+          HTMLPart: html,
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+
+  const detail = await response.text().catch(() => '');
+  if (!response.ok) {
+    throw new Error(`Mailjet API rejected the email (${response.status}): ${detail.slice(0, 300)}`);
+  }
+
+  // Mailjet answers 200 even when a message is refused, with a per-message status.
+  let parsed = {};
+  try {
+    parsed = JSON.parse(detail);
+  } catch {
+    /* ignore non-JSON bodies */
+  }
+  const status = parsed?.Messages?.[0]?.Status;
+  if (status && status !== 'success') {
+    throw new Error(`Mailjet rejected the email: ${detail.slice(0, 300)}`);
+  }
+  return { messageId: parsed?.Messages?.[0]?.To?.[0]?.MessageID };
+};
+
 export const sendMail = async ({ to, subject, text, html }) => {
   if (hasBrevo()) {
     return sendWithBrevo({ to, subject, text, html });
+  }
+  if (hasMailjet()) {
+    return sendWithMailjet({ to, subject, text, html });
   }
 
   const tx = getTransporter();

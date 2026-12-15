@@ -148,6 +148,7 @@ Other seeded companions use `firstname@example.com` with `Companion@1234`.
 | `JWT_EXPIRES_IN`   | Token lifetime (default `7d`)                                      |
 | `MAX_UPLOAD_MB`    | Max image upload size                                              |
 | `BREVO_API_KEY`    | Brevo HTTPS email API key — **recommended in production**          |
+| `MAILJET_API_KEY`, `MAILJET_SECRET` | Mailjet HTTPS API (free alternative, verified sender) |
 | `SMTP_*`, `MAIL_FROM` | SMTP fallback. When empty locally, emails print to the console   |
 | `SHOW_DEV_CODES`   | Return verification/reset codes in API responses in development only |
 
@@ -169,12 +170,17 @@ MONGO_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/companionly
 
 ### Email delivery (verification + password reset)
 
-The mailer supports two providers and picks one automatically:
+The mailer supports three providers and picks one automatically:
 
 1. **`BREVO_API_KEY`** — Brevo HTTPS API. **Use this in production**, especially on Render's
    free plan, where outbound SMTP ports (25/465/587) are blocked.
-2. **`SMTP_HOST` + `SMTP_USER` + `SMTP_PASS`** — any SMTP provider (paid Render plans,
+2. **`MAILJET_API_KEY` + `MAILJET_SECRET`** — Mailjet HTTPS API. Same free no-domain setup:
+   verify a sender address and copy both keys from *API Key Management*.
+3. **`SMTP_HOST` + `SMTP_USER` + `SMTP_PASS`** — any SMTP provider (paid Render plans,
    Railway, a VPS, Gmail app passwords). Connections use STARTTLS and never fall back to plaintext.
+
+Verification emails and password resets both go through this mailer, and `GET /api/health`
+reports the active provider (never the secret) so a deploy can be checked from a browser.
 
 `MAIL_FROM` must use an address/domain you have verified with the provider, e.g.
 `Companionly <no-reply@yourdomain.com>`. Free Gmail addresses are not accepted as custom senders

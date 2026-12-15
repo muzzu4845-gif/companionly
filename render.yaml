@@ -27,6 +27,11 @@ services:
       # Brevo HTTPS API - use this on Render free instances (SMTP ports are blocked).
       - key: BREVO_API_KEY
         sync: false
+      # Mailjet HTTPS API - alternative free provider (verified sender only).
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_SECRET
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
