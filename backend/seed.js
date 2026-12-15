@@ -205,7 +205,30 @@ const MEMBERS = [
 
 const seed = async () => {
   const fresh = process.argv.includes('--fresh');
-  await connectDB(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/companion_booking');
+  const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/companion_booking';
+
+  // Wiping is destructive: never let a stray `npm run smoke` (which reseeds)
+  // erase the production database, which may share an Atlas cluster with dev.
+  let dbHost = '';
+  let dbName = '';
+  try {
+    const parsed = new URL(uri);
+    dbHost = parsed.hostname;
+    dbName = decodeURIComponent(parsed.pathname.replace(/^\//, '').split('?')[0]);
+  } catch {
+    /* fall through: mongodb may use non-URL syntax */
+  }
+  const localHost = ['localhost', '127.0.0.1', '::1'].includes(dbHost);
+  const devName = /(^|[-_])(dev|test|local)([-_]|$)/i.test(dbName) || dbName === 'companion_booking';
+  console.log(`[seed] target database: ${dbHost || 'unknown'}/${dbName || 'unknown'}`);
+  if (fresh && !localHost && !devName && process.env.ALLOW_REMOTE_SEED !== 'true') {
+    console.error('[seed] Refused: --fresh would wipe a non-development database.');
+    console.error('[seed] Point MONGO_URI at a dev database (e.g. companionly-dev) for seeding,');
+    console.error('[seed] or set ALLOW_REMOTE_SEED=true when you really intend to wipe this one.');
+    process.exit(1);
+  }
+
+  await connectDB(uri);
 
   const existing = await User.countDocuments();
   if (existing && !fresh) {

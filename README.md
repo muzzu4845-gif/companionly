@@ -109,6 +109,12 @@ npm run seed:fresh          # creates sample data (wipes existing dev data)
 npm run dev                 # http://localhost:5000/api
 ```
 
+> **Use a separate database for development.** `seed:fresh` and `npm run smoke` delete every
+> user, booking and message in the target database. If your dev `.env` points at the same Atlas
+> database as the deployed site, running the tests wipes production. Point `MONGO_URI` at a
+> dedicated dev database (for example `.../companionly-dev`) or a local MongoDB. The seed script
+> refuses `--fresh` on non-development database names unless `ALLOW_REMOTE_SEED=true` is set.
+
 `GET http://localhost:5000/api/health` should return `{ "success": true }`.
 
 ### 2. Frontend
@@ -259,6 +265,11 @@ Socket.IO events: `message:send`, `message:new`, `message:read`, `typing`, `pres
 cd backend
 npm run smoke
 ```
+
+> `npm run smoke` runs `seed --fresh`, which deletes all users, bookings and messages in the
+> configured database. Never point the dev `.env` at the production database; use a separate
+> `companionly-dev` database. The seed script refuses to wipe non-development databases unless
+> `ALLOW_REMOTE_SEED=true`.
 
 The smoke test covers auth, 18+ gating, private-data protection, search, booking lifecycle,
 chat permissions, favourites, admin analytics and suspensions (24 checks).
