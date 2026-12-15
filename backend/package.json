@@ -1,0 +1,36 @@
+{
+  "name": "companion-booking-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API for a non-sexual adult social companionship booking platform (18+)",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "seed": "node seed.js",
+    "seed:fresh": "node seed.js --fresh",
+    "smoke": "node seed.js --fresh && node scripts/smoke.js",
+    "test:api": "node scripts/smoke.js",
+    "mail:test": "node scripts/test-mail.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "express-validator": "^7.1.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.5.1",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^6.9.14",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
