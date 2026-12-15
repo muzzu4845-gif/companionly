@@ -11,7 +11,8 @@
     "seed": "node seed.js",
     "seed:fresh": "node seed.js --fresh",
     "smoke": "node seed.js --fresh && node scripts/smoke.js",
-    "test:api": "node scripts/smoke.js"
+    "test:api": "node scripts/smoke.js",
+    "mail:test": "node scripts/test-mail.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

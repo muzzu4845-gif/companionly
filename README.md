@@ -147,7 +147,8 @@ Other seeded companions use `firstname@example.com` with `Companion@1234`.
 | `JWT_SECRET`       | Long random string — **change in production**                      |
 | `JWT_EXPIRES_IN`   | Token lifetime (default `7d`)                                      |
 | `MAX_UPLOAD_MB`    | Max image upload size                                              |
-| `SMTP_*`, `MAIL_FROM` | Optional SMTP. When empty, emails are printed to the server console |
+| `BREVO_API_KEY`    | Brevo HTTPS email API key — **recommended in production**          |
+| `SMTP_*`, `MAIL_FROM` | SMTP fallback. When empty locally, emails print to the console   |
 | `SHOW_DEV_CODES`   | Return verification/reset codes in API responses in development only |
 
 Frontend (optional, `frontend/.env`): `VITE_API_URL=/api`, `VITE_SOCKET_URL=http://localhost:5000`.
@@ -166,11 +167,30 @@ MONGO_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/companionly
   You can override the list with `DNS_SERVERS=1.1.1.1,8.8.8.8`.
 - Never commit real credentials. `.env` is git-ignored; `.env.example` must contain placeholders only.
 
-### Email verification in development
+### Email delivery (verification + password reset)
 
-Without SMTP configured, verification and reset messages are printed in the backend terminal,
-and — when `SHOW_DEV_CODES=true` — the 6-digit code is also shown in a toast/banner in the app.
-Set `SHOW_DEV_CODES=false` for any deployment.
+The mailer supports two providers and picks one automatically:
+
+1. **`BREVO_API_KEY`** — Brevo HTTPS API. **Use this in production**, especially on Render's
+   free plan, where outbound SMTP ports (25/465/587) are blocked.
+2. **`SMTP_HOST` + `SMTP_USER` + `SMTP_PASS`** — any SMTP provider (paid Render plans,
+   Railway, a VPS, Gmail app passwords). Connections use STARTTLS and never fall back to plaintext.
+
+`MAIL_FROM` must use an address/domain you have verified with the provider, e.g.
+`Companionly <no-reply@yourdomain.com>`. Free Gmail addresses are not accepted as custom senders
+by most providers.
+
+Verify delivery before going live:
+
+```bash
+cd backend
+npm run mail:test -- you@example.com
+```
+
+The script prints which provider is active and fails loudly if the API rejects the message.
+Without any provider in development, emails are printed to the backend terminal and — with
+`SHOW_DEV_CODES=true` — the 6-digit code is also shown in the app. Set `SHOW_DEV_CODES=false`
+for any deployment.
 
 ---
 
@@ -255,11 +275,15 @@ The Express server already serves `frontend/dist`, so the whole app can run on o
    (`https://github.com/muzzu4845-gif/companionly`) instead and copy the build/start commands from `render.yaml`.
 2. Set the secret environment variables in Render:
    - `MONGO_URI` — your MongoDB Atlas connection string.
-   - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` — required for verification/reset email in production.
+   - `BREVO_API_KEY` + `MAIL_FROM` — **email works on Render's free plan only through Brevo's
+     HTTPS API**, because free instances cannot open outbound SMTP ports. Create a free Brevo
+     account, verify your sender, then copy the API key. On a paid Render plan you can use
+     `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` instead.
    - `JWT_SECRET` is generated automatically by the blueprint.
 3. Apply the blueprint. The build installs both packages, builds the frontend with `VITE_SITE_URL`/`VITE_SOCKET_URL` set to the Render URL, and starts `backend/server.js`.
 4. Open `https://<service-name>.onrender.com`. Custom domains can be added in Render → Settings → Custom Domain; point the DNS record and set `CLIENT_URL` to the final HTTPS origin.
-5. Free instances sleep when idle (first request is slow) and have ephemeral disk space. Attach a persistent disk or object storage for real uploads.
+5. Confirm email delivery with `npm run mail:test -- you@example.com` (or register a real account).
+6. Free instances sleep when idle (first request is slow) and have ephemeral disk space. Attach a persistent disk or object storage for real uploads.
 
 ### Option B — split frontend and API
 

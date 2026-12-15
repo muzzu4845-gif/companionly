@@ -203,7 +203,23 @@ const start = async () => {
     server.listen(PORT, () => {
       console.log(`\n  API    → http://localhost:${PORT}/api`);
       console.log(`  Health → http://localhost:${PORT}/api/health`);
-      console.log(`  Client → ${CLIENT_URL}\n`);
+      console.log(`  Client → ${CLIENT_URL}`);
+
+      const mailReady = Boolean(
+        process.env.BREVO_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER)
+      );
+      if (!mailReady) {
+        const warning =
+          process.env.NODE_ENV === 'production'
+            ? 'No email provider configured - verification and reset emails will FAIL. Set BREVO_API_KEY or SMTP_*.'
+            : 'No email provider configured - emails print to this console (development mode).';
+        console.warn(`  Mail   → ${warning}`);
+      } else {
+        console.log(
+          `  Mail   → ${process.env.BREVO_API_KEY ? 'Brevo HTTPS API' : `SMTP ${process.env.SMTP_HOST}`}`
+        );
+      }
+      console.log('');
     });
   } catch (err) {
     console.error('[fatal] could not start server:', err.message);
