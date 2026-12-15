@@ -65,11 +65,47 @@ const renderSeoHtml = (html, meta) => {
     const json = JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c');
     output = output.replace(
       '</head>',
-      `    <script type="application/ld+json" id="jsonld-profile">${json}</script>\n  </head>`
+      `    <script type="application/ld+json" id="${meta.jsonLdId || 'jsonld-profile'}">${json}</script>\n  </head>`
     );
   }
   return output;
 };
+
+/** Site-wide structured data, resolved against the live public origin. */
+const homeJsonLd = (origin) => ({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${origin}/#website`,
+      url: origin,
+      name: 'Companionly',
+      description:
+        'Verified 18+ social companionship platform for coffee, dinner, movies, events and city outings.',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: { '@type': 'EntryPoint', urlTemplate: `${origin}/explore?q={search_term_string}` },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${origin}/#organization`,
+      name: 'Companionly',
+      url: origin,
+      logo: `${origin}/favicon.svg`,
+      areaServed: 'India',
+    },
+    {
+      '@type': 'Service',
+      name: 'Social companionship meetups',
+      serviceType: 'Non-sexual social companionship',
+      provider: { '@id': `${origin}/#organization` },
+      areaServed: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Goa'],
+      audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
+    },
+  ],
+});
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
@@ -113,12 +149,47 @@ app.get('/robots.txt', (req, res) => {
   );
 });
 
-app.get('/sitemap.xml', (req, res) => {
+app.get('/sitemap.xml', async (req, res) => {
   const origin = siteOrigin(req);
   const today = new Date().toISOString().slice(0, 10);
-  const urls = SEO_PAGES.map(
-    (page) => `  <url>\n    <loc>${origin}${page.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`
-  ).join('\n');
+  const entries = SEO_PAGES.map((page) => ({
+    loc: `${origin}${page.path}`,
+    lastmod: today,
+    changefreq: page.changefreq,
+    priority: page.priority,
+  }));
+
+  // Public companion profiles are the site's main content, so list them too.
+  try {
+    const profiles = await User.find({
+      role: 'companion',
+      isActive: true,
+      profileVisible: true,
+    })
+      .select('_id updatedAt')
+      .sort({ updatedAt: -1 })
+      .limit(500)
+      .lean();
+
+    for (const profile of profiles) {
+      entries.push({
+        loc: `${origin}/profiles/${profile._id}`,
+        lastmod: (profile.updatedAt || new Date()).toISOString().slice(0, 10),
+        changefreq: 'weekly',
+        priority: '0.6',
+      });
+    }
+  } catch (err) {
+    console.error('[seo] sitemap profile lookup failed:', err.message);
+  }
+
+  const urls = entries
+    .map(
+      (entry) =>
+        `  <url>\n    <loc>${entry.loc}</loc>\n    <lastmod>${entry.lastmod}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+    )
+    .join('\n');
+
   res
     .type('application/xml')
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
@@ -235,6 +306,7 @@ if (fs.existsSync(clientDist)) {
         // Only the four public pages should be indexed; private app routes and
         // unknown URLs stay out of search results.
         noindex: !preset || preset.noindex === true,
+        ...(pathname === '/' ? { jsonLd: homeJsonLd(origin), jsonLdId: 'jsonld-home' } : {}),
       })
     );
   });
