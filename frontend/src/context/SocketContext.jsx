@@ -4,7 +4,10 @@ import { useAuth } from './AuthContext.jsx';
 import { messageApi } from '../services/endpoints.js';
 
 const SocketContext = createContext(null);
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+// Same-origin deploys (Render serves the SPA) need no extra configuration.
+const SOCKET_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (import.meta.env.DEV ? 'http://localhost:5000' : window.location.origin);
 
 export function SocketProvider({ children }) {
   const { user } = useAuth();

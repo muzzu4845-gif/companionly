@@ -251,6 +251,8 @@ npm run build     # production build (verified)
 The Express server already serves `frontend/dist`, so the whole app can run on one origin (API + Socket.IO + SPA).
 
 1. Push this repository to GitHub and create a **Render Blueprint** from the repo. `render.yaml` is included.
+   If GitHub OAuth is unavailable, create a Render Web Service from the **public Git repository URL**
+   (`https://github.com/muzzu4845-gif/companionly`) instead and copy the build/start commands from `render.yaml`.
 2. Set the secret environment variables in Render:
    - `MONGO_URI` — your MongoDB Atlas connection string.
    - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` — required for verification/reset email in production.
