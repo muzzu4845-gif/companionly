@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -21,6 +21,7 @@ import ReportModal from '../components/ReportModal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { ProfileCardSkeleton, SkeletonLine } from '../components/Skeleton.jsx';
 import { VerifiedBadge } from '../components/Badges.jsx';
+import JsonLd from '../components/JsonLd.jsx';
 import { profileApi, connectionApi } from '../services/endpoints.js';
 import { errorMessage, imageUrl } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -43,7 +44,45 @@ export default function ProfileDetail() {
   const [favorited, setFavorited] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useDocumentTitle(profile?.name || 'Companion profile');
+  const city = profile?.location?.city;
+  const pageTitle = profile
+    ? `${profile.name}${city ? ` — Companion in ${city}` : ' — Companion'}`
+    : 'Companion profile';
+  const pageDescription = profile
+    ? `${profile.name}${city ? ` is a companion in ${city}` : ' is a companion'} on Companionly. ${
+        profile.bio || 'View interests, availability and send a consent-based meetup request.'
+      }`.slice(0, 160)
+    : 'View a verified companion profile on Companionly, an 18+ social companionship platform.';
+
+  useDocumentTitle(pageTitle, { description: pageDescription });
+
+  const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, '');
+  const profileJsonLd = useMemo(() => {
+    if (!profile) return null;
+    const absoluteImage = /^https?:\/\//i.test(profile.profileImage || '')
+      ? profile.profileImage
+      : `${siteUrl}${profile.profileImage || ''}`;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      url: `${siteUrl}/profiles/${profile.id}`,
+      mainEntity: {
+        '@type': 'Person',
+        name: profile.name,
+        description: profile.bio || undefined,
+        image: profile.profileImage ? absoluteImage : undefined,
+        address: city
+          ? {
+              '@type': 'PostalAddress',
+              addressLocality: city,
+              addressCountry: profile.location?.country || 'IN',
+            }
+          : undefined,
+        knowsLanguage: profile.languages?.length ? profile.languages : undefined,
+        knowsAbout: profile.interests?.length ? profile.interests : undefined,
+      },
+    };
+  }, [profile, siteUrl, city]);
 
   useEffect(() => {
     let alive = true;
@@ -149,6 +188,7 @@ export default function ProfileDetail() {
 
   return (
     <div className="container-page py-8 lg:py-12">
+      {profileJsonLd && <JsonLd id="profile" data={profileJsonLd} />}
       <nav className="mb-5 text-xs text-navy-500">
         <Link to="/explore" className="hover:text-brand-600">
           Explore

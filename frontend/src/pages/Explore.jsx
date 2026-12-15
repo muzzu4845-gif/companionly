@@ -26,7 +26,10 @@ const filtersFromParams = (params) => ({
 });
 
 export default function Explore() {
-  useDocumentTitle('Explore Companions');
+  useDocumentTitle('Explore Companions', {
+    description:
+      'Browse verified 18+ companions by city, age, interests, languages and availability. Compare profiles, save favourites and send a consent-based meetup request.',
+  });
   const [params, setParams] = useSearchParams();
   const { ids, toggle } = useFavorites();
 

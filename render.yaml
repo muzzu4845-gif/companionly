@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: companionly
+    runtime: node
+    plan: free
+    region: singapore
+    branch: develop
+    buildCommand: >-
+      npm --prefix backend ci &&
+      npm --prefix frontend ci &&
+      VITE_API_URL=/api
+      VITE_SOCKET_URL=${RENDER_EXTERNAL_URL}
+      VITE_SITE_URL=${RENDER_EXTERNAL_URL}
+      npm --prefix frontend run build
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: SHOW_DEV_CODES
+        value: "false"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

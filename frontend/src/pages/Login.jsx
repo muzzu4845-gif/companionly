@@ -9,7 +9,9 @@ import { errorMessage } from '../services/api.js';
 import { useDocumentTitle } from '../hooks/index.js';
 
 export default function Login() {
-  useDocumentTitle('Log in');
+  useDocumentTitle('Log in', {
+    description: 'Log in to Companionly to manage your meetup requests, chats and saved companions.',
+  });
   const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();

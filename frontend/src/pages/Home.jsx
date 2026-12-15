@@ -14,11 +14,49 @@ import {
 } from 'react-icons/fi';
 import ProfileCard from '../components/ProfileCard.jsx';
 import { CardsSkeleton } from '../components/Skeleton.jsx';
+import JsonLd from '../components/JsonLd.jsx';
 import { profileApi } from '../services/endpoints.js';
 import { imageUrl } from '../services/api.js';
 import { useDocumentTitle } from '../hooks/index.js';
 import { useFavorites } from '../hooks/useFavorites.js';
 import Avatar from '../components/Avatar.jsx';
+
+const SITE = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
+
+const HOME_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE}/#website`,
+      url: SITE,
+      name: 'Companionly',
+      description:
+        'Verified 18+ social companionship platform for coffee, dinner, movies, events and city outings.',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: { '@type': 'EntryPoint', urlTemplate: `${SITE}/explore?q={search_term_string}` },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${SITE}/#organization`,
+      name: 'Companionly',
+      url: SITE,
+      logo: `${SITE}/favicon.svg`,
+      areaServed: 'India',
+    },
+    {
+      '@type': 'Service',
+      name: 'Social companionship meetups',
+      serviceType: 'Non-sexual social companionship',
+      provider: { '@id': `${SITE}/#organization` },
+      areaServed: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Goa'],
+      audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
+    },
+  ],
+};
 
 const STEPS = [
   {
@@ -79,7 +117,10 @@ const TESTIMONIALS = [
 ];
 
 export default function Home() {
-  useDocumentTitle('Find Your Perfect Companion');
+  useDocumentTitle('Find Your Perfect Companion', {
+    description:
+      'Find verified 18+ companions in Mumbai, Bengaluru, Delhi, Pune and more for coffee, dinner, movies, events and city outings. Safe, consent-based social companionship.',
+  });
   const navigate = useNavigate();
   const { ids, toggle } = useFavorites();
   const [featured, setFeatured] = useState([]);
@@ -113,6 +154,7 @@ export default function Home() {
 
   return (
     <div>
+      <JsonLd id="home" data={HOME_JSON_LD} />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 -z-10 bg-mist" />

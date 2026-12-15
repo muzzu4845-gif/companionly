@@ -3,7 +3,7 @@ import { FiArrowLeft, FiCompass } from 'react-icons/fi';
 import { useDocumentTitle } from '../hooks/index.js';
 
 export default function NotFound() {
-  useDocumentTitle('Page not found');
+  useDocumentTitle('Page not found', { description: 'This page could not be found.', noindex: true });
 
   return (
     <div className="container-page flex min-h-[60vh] flex-col items-center justify-center py-16 text-center">

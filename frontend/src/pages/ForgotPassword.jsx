@@ -9,7 +9,10 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useDocumentTitle } from '../hooks/index.js';
 
 export default function ForgotPassword() {
-  useDocumentTitle('Forgot password');
+  useDocumentTitle('Forgot password', {
+    description: 'Request a password reset link for your Companionly account.',
+    noindex: true,
+  });
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);

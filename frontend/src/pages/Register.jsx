@@ -11,7 +11,10 @@ import { useDocumentTitle } from '../hooks/index.js';
 const firstName = (n) => (n || '').trim().split(' ')[0];
 
 export default function Register() {
-  useDocumentTitle('Create account');
+  useDocumentTitle('Create account', {
+    description:
+      'Create your free 18+ Companionly account as a member or companion. Verify your email, set your interests and start planning safe public meetups.',
+  });
   const { register } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();

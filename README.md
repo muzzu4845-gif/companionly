@@ -244,6 +244,55 @@ npm run build     # production build (verified)
 
 ---
 
+## Deployment
+
+### Option A — one Render service (recommended)
+
+The Express server already serves `frontend/dist`, so the whole app can run on one origin (API + Socket.IO + SPA).
+
+1. Push this repository to GitHub and create a **Render Blueprint** from the repo. `render.yaml` is included.
+2. Set the secret environment variables in Render:
+   - `MONGO_URI` — your MongoDB Atlas connection string.
+   - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` — required for verification/reset email in production.
+   - `JWT_SECRET` is generated automatically by the blueprint.
+3. Apply the blueprint. The build installs both packages, builds the frontend with `VITE_SITE_URL`/`VITE_SOCKET_URL` set to the Render URL, and starts `backend/server.js`.
+4. Open `https://<service-name>.onrender.com`. Custom domains can be added in Render → Settings → Custom Domain; point the DNS record and set `CLIENT_URL` to the final HTTPS origin.
+5. Free instances sleep when idle (first request is slow) and have ephemeral disk space. Attach a persistent disk or object storage for real uploads.
+
+### Option B — split frontend and API
+
+- Deploy `backend/` as a Render/Railway web service (`npm start`, health check `/api/health`).
+- Deploy `frontend/` to Vercel (root directory `frontend`; `vercel.json` is included).
+- Frontend env before build:
+  - `VITE_API_URL=https://your-api.example.com/api`
+  - `VITE_SOCKET_URL=https://your-api.example.com`
+  - `VITE_SITE_URL=https://your-frontend.example.com`
+- Backend env: `CLIENT_URL=https://your-frontend.example.com` (CORS + cookies).
+
+---
+
+## SEO
+
+Built in:
+
+- Route-aware `<title>`, meta description, canonical, Open Graph and Twitter tags (`useDocumentTitle`).
+- JSON-LD `WebSite` + `Organization` + `Service` on the home page; `ProfilePage`/`Person` on companion profiles.
+- `robots.txt` and `sitemap.xml` generated at build time from `VITE_SITE_URL`.
+- Private areas (`/dashboard`, `/admin`, password and verification pages) are `noindex`.
+- Open Graph share image: `frontend/public/og-cover.png`.
+
+After the first deployment:
+
+1. Set `VITE_SITE_URL` to the public HTTPS origin **before building** (the Render blueprint does this automatically from `RENDER_EXTERNAL_URL`).
+2. Add the domain to **Google Search Console** → verify ownership → submit `https://your-domain/sitemap.xml`.
+3. Use **URL Inspection → Request indexing** for the home page and `/explore`.
+4. Repeat for **Bing Webmaster Tools**.
+5. Submit the site to relevant directories and build genuine backlinks.
+
+**Reality check:** no technical change can make a brand-new domain appear instantly for a competitive term such as "dating". Organic indexing usually takes days to weeks, and ranking takes weeks to months. For immediate visibility, run Google Ads/Meta Ads on relevant keywords while SEO compounds. Never promise or expect guaranteed #1 placement.
+
+---
+
 ## Production notes
 
 1. Set `NODE_ENV=production`, a strong `JWT_SECRET` (32+ chars; the server refuses to start
