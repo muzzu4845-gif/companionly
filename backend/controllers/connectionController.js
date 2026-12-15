@@ -27,10 +27,17 @@ export const sendConnectionRequest = asyncHandler(async (req, res) => {
   if (existing) {
     if (existing.status === 'accepted') throw new ApiError(409, 'You are already connected.');
     if (existing.status === 'pending') throw new ApiError(409, 'Your request is already pending.');
-    existing.status = 'pending';
-    existing.message = String(message).slice(0, 500);
-    await existing.save();
-    return res.json({ success: true, message: 'Connection request re-sent.', data: shape(existing) });
+    // Re-send only from the state that authorised it: a concurrent acceptance
+    // must not be overwritten by this write.
+    const resent = await Connection.findOneAndUpdate(
+      { _id: existing._id, status: 'declined' },
+      { $set: { status: 'pending', message: String(message).slice(0, 500) } },
+      { new: true }
+    );
+    if (!resent) {
+      throw new ApiError(409, 'This request can no longer be re-sent. Refresh to see its latest status.');
+    }
+    return res.json({ success: true, message: 'Connection request re-sent.', data: shape(resent) });
   }
 
   let conn;

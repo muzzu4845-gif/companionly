@@ -112,6 +112,8 @@ const sendWithMailjet = async ({ to, subject, text, html }) => {
   }
 
   // Mailjet answers 200 even when a message is refused, with a per-message status.
+  // Treat a missing status (including an unreadable body) as a failure so the
+  // caller never stores a credential for a mail that was not accepted.
   let parsed = {};
   try {
     parsed = JSON.parse(detail);
@@ -119,7 +121,7 @@ const sendWithMailjet = async ({ to, subject, text, html }) => {
     /* ignore non-JSON bodies */
   }
   const status = parsed?.Messages?.[0]?.Status;
-  if (status && status !== 'success') {
+  if (status !== 'success') {
     throw new Error(`Mailjet rejected the email: ${detail.slice(0, 300)}`);
   }
   return { messageId: parsed?.Messages?.[0]?.To?.[0]?.MessageID };
@@ -150,20 +152,32 @@ export const sendMail = async ({ to, subject, text, html }) => {
   return info;
 };
 
+const escapeHtml = (value = '') =>
+  String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char]);
+
 export const sendVerificationEmail = async (user, code) => {
+  const name = escapeHtml(user.name);
   await sendMail({
     to: user.email,
     subject: 'Verify your Companionly account',
     text: `Hi ${user.name},\n\nYour verification code is ${code}. It expires in 30 minutes.\n\nIf you did not create this account you can ignore this email.`,
-    html: `<p>Hi ${user.name},</p><p>Your verification code is <strong>${code}</strong>. It expires in 30 minutes.</p>`,
+    html: `<p>Hi ${name},</p><p>Your verification code is <strong>${escapeHtml(code)}</strong>. It expires in 30 minutes.</p>`,
   });
 };
 
 export const sendPasswordResetEmail = async (user, link) => {
+  const name = escapeHtml(user.name);
+  const safeLink = escapeHtml(link);
   await sendMail({
     to: user.email,
     subject: 'Reset your Companionly password',
     text: `Hi ${user.name},\n\nReset your password using this link (valid for 30 minutes):\n${link}\n\nIf you did not request this, ignore this email.`,
-    html: `<p>Hi ${user.name},</p><p><a href="${link}">Reset your password</a> (valid for 30 minutes).</p>`,
+    html: `<p>Hi ${name},</p><p><a href="${safeLink}">Reset your password</a> (valid for 30 minutes).</p>`,
   });
 };

@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/ApiError.js';
 import { isAdult } from '../utils/age.js';
 import { randomCode, randomToken, sha256, signToken } from '../utils/token.js';
 import { sendPasswordResetEmail, sendVerificationEmail } from '../utils/mailer.js';
+import { publicOrigin } from '../utils/origin.js';
 
 const devCodes = () => process.env.SHOW_DEV_CODES === 'true' && process.env.NODE_ENV !== 'production';
 
@@ -186,7 +187,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   if (!user || !user.isActive) return res.json(generic);
 
   const token = randomToken();
-  const link = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password?token=${token}`;
+  const link = `${publicOrigin(req)}/reset-password?token=${token}`;
 
   // Send before storing the replacement credential. A failed delivery must
   // not invalidate a reset link the user may still have in their inbox.

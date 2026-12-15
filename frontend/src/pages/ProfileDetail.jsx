@@ -59,9 +59,11 @@ export default function ProfileDetail() {
   const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, '');
   const profileJsonLd = useMemo(() => {
     if (!profile) return null;
-    const absoluteImage = /^https?:\/\//i.test(profile.profileImage || '')
-      ? profile.profileImage
-      : `${siteUrl}${profile.profileImage || ''}`;
+    // Resolve via imageUrl so split deployments point at the API/asset origin.
+    const resolvedImage = imageUrl(profile.profileImage || '');
+    const absoluteImage = /^https?:\/\//i.test(resolvedImage)
+      ? resolvedImage
+      : `${siteUrl}${resolvedImage}`;
     return {
       '@context': 'https://schema.org',
       '@type': 'ProfilePage',
@@ -152,6 +154,7 @@ export default function ProfileDetail() {
   if (loading) {
     return (
       <div className="container-page py-10">
+        <JsonLd id="profile" data={null} />
         <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
           <div className="skeleton aspect-[4/5] w-full rounded-4xl" />
           <div className="space-y-4">
@@ -169,6 +172,7 @@ export default function ProfileDetail() {
   if (error || !profile) {
     return (
       <div className="container-page py-20">
+        <JsonLd id="profile" data={null} />
         <EmptyState
           icon={FiAlertCircle}
           title="Profile unavailable"

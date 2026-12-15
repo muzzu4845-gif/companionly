@@ -291,9 +291,15 @@ The Express server already serves `frontend/dist`, so the whole app can run on o
    - `MONGO_URI` — your MongoDB Atlas connection string.
    - `BREVO_API_KEY` + `MAIL_FROM` — **email works on Render's free plan only through Brevo's
      HTTPS API**, because free instances cannot open outbound SMTP ports. Create a free Brevo
-     account, verify your sender, then copy the API key. On a paid Render plan you can use
-     `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` instead.
-   - `JWT_SECRET` is generated automatically by the blueprint.
+     account, verify your sender, then copy the API key. Mailjet
+     (`MAILJET_API_KEY`/`MAILJET_SECRET`) or `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` (paid plans) also work.
+   - `JWT_SECRET` — generated automatically by the blueprint. **If you create the Web Service
+     manually instead of using `render.yaml`, you must generate a 32+ character random secret and
+     add it yourself**: the server refuses to start in production with a missing, placeholder or
+     short secret.
+   - `CLIENT_URL` — optional on the single-service deploy (the server derives the public origin
+     from the request, including custom domains). Set it when the API and frontend run on
+     different hosts.
 3. Apply the blueprint. The build installs both packages and builds the frontend; the backend serves
    `frontend/dist` and generates `robots.txt`/`sitemap.xml` from the live request origin, so no
    build-time URL configuration is required on a single-service deploy.
@@ -309,7 +315,12 @@ The Express server already serves `frontend/dist`, so the whole app can run on o
   - `VITE_API_URL=https://your-api.example.com/api`
   - `VITE_SOCKET_URL=https://your-api.example.com`
   - `VITE_SITE_URL=https://your-frontend.example.com`
-- Backend env: `CLIENT_URL=https://your-frontend.example.com` (CORS + cookies).
+- Backend env: `CLIENT_URL=https://your-frontend.example.com` (CORS + cookies + reset links).
+
+> Split deploys serve one shared HTML shell, so pre-rendered route metadata is only available on
+> the single-service deployment. On Vercel the SPA corrects the title/canonical after hydration,
+> but without JavaScript every route keeps the home-page canonical. Use the single-service
+> deployment (or an SSR/edge host) when search-engine metadata matters.
 
 ---
 

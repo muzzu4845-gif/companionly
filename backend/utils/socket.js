@@ -1,5 +1,7 @@
 import User from '../models/User.js';
 import Message from '../models/Message.js';
+import Connection from '../models/Connection.js';
+import Booking from '../models/Booking.js';
 import { verifyToken } from '../utils/token.js';
 import { canCommunicate } from '../controllers/messageController.js';
 import { consumeMessageQuota } from '../utils/messageQuota.js';
@@ -24,6 +26,50 @@ const removeSocket = (userId, socketId) => {
 
 /** Event arguments are client-controlled: never destructure a non-object. */
 const asObject = (value) => (value && typeof value === 'object' ? value : {});
+
+/**
+ * Accounts whose presence this user is allowed to observe: accepted
+ * connections or open bookings, minus anyone either side has blocked.
+ * Presence is private; unrelated members must not be able to monitor others.
+ */
+const relatedUserIds = async (userId) => {
+  const [conns, bookings, me] = await Promise.all([
+    Connection.find({
+      status: 'accepted',
+      $or: [{ requesterId: userId }, { companionId: userId }],
+    })
+      .select('requesterId companionId')
+      .lean(),
+    Booking.find({
+      status: { $in: ['pending', 'accepted', 'completed'] },
+      $or: [{ userId }, { companionId: userId }],
+    })
+      .select('userId companionId')
+      .lean(),
+    User.findById(userId).select('blockedUsers').lean(),
+  ]);
+
+  const ids = new Set();
+  for (const c of conns) {
+    ids.add(String(c.requesterId));
+    ids.add(String(c.companionId));
+  }
+  for (const b of bookings) {
+    ids.add(String(b.userId));
+    ids.add(String(b.companionId));
+  }
+  ids.delete(String(userId));
+  for (const blocked of me?.blockedUsers || []) ids.delete(String(blocked));
+
+  if (ids.size) {
+    // Drop accounts that have blocked this user.
+    const blockers = await User.find({ _id: { $in: [...ids] }, blockedUsers: userId })
+      .select('_id')
+      .lean();
+    for (const user of blockers) ids.delete(String(user._id));
+  }
+  return ids;
+};
 
 export const initSocket = (io) => {
   io.use(async (socket, next) => {
@@ -52,9 +98,7 @@ export const initSocket = (io) => {
 
   io.on('connection', (socket) => {
     const userId = socket.user.id;
-    socket.join(`user:${userId}`);
-
-    addSocket(userId, socket.id);
+    let joined = false;
 
     // Existing sockets must honour the token's own expiry, not just the
     // handshake check.
@@ -71,10 +115,20 @@ export const initSocket = (io) => {
     // write presence would otherwise be missed forever.
     socket.on('disconnect', () => {
       if (expiryTimer) clearTimeout(expiryTimer);
+      if (!joined) return;
+      joined = false;
       const remaining = removeSocket(userId, socket.id);
       if (remaining === 0) {
         User.updateOne({ _id: userId }, { isOnline: false, lastSeen: new Date() })
-          .then(() => socket.broadcast.emit('presence:update', { userId, isOnline: false }))
+          .then(async () => {
+            const related = await relatedUserIds(userId);
+            if (related.size) {
+              io.to([...related].map((id) => `user:${id}`)).emit('presence:update', {
+                userId,
+                isOnline: false,
+              });
+            }
+          })
           .catch((err) => console.error('[socket] presence update failed:', err.message));
       }
     });
@@ -164,15 +218,44 @@ export const initSocket = (io) => {
       }
     });
 
-    // Presence snapshot lets newly connected clients learn who is already online.
-    socket.emit('presence:snapshot', { userIds: onlineUserIds() });
+    // Admission runs after the handshake so a suspension, token revocation or
+    // disconnect that happened in between cannot leave a socket in the room.
+    (async () => {
+      const fresh = await User.findById(userId).select('isActive tokenVersion');
+      if (
+        !fresh ||
+        !fresh.isActive ||
+        Number(fresh.tokenVersion || 0) !== socket.user.tokenVersion
+      ) {
+        socket.emit('session:revoked', { reason: 'Account unavailable' });
+        socket.disconnect(true);
+        return;
+      }
+      if (socket.disconnected) return;
 
-    const size = connections.get(userId)?.size || 1;
-    if (size === 1) {
-      User.updateOne({ _id: userId }, { isOnline: true, lastSeen: new Date() })
-        .then(() => socket.broadcast.emit('presence:update', { userId, isOnline: true }))
-        .catch((err) => console.error('[socket] presence update failed:', err.message));
-    }
+      socket.join(`user:${userId}`);
+      const size = addSocket(userId, socket.id);
+      joined = true;
+
+      // Presence is limited to related accounts (connections and bookings).
+      const related = await relatedUserIds(userId);
+      socket.emit('presence:snapshot', {
+        userIds: [...related].filter((id) => connections.has(id)),
+      });
+
+      if (size === 1) {
+        await User.updateOne({ _id: userId }, { isOnline: true, lastSeen: new Date() });
+        if (related.size) {
+          io.to([...related].map((id) => `user:${id}`)).emit('presence:update', {
+            userId,
+            isOnline: true,
+          });
+        }
+      }
+    })().catch((err) => {
+      console.error('[socket] admission failed:', err.message);
+      socket.disconnect(true);
+    });
   });
 
   return io;

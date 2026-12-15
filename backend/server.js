@@ -15,6 +15,7 @@ import { errorHandler, notFound } from './middleware/error.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { initSocket } from './utils/socket.js';
 import { mailProvider } from './utils/mailer.js';
+import { publicOrigin } from './utils/origin.js';
 import User from './models/User.js';
 
 import authRoutes from './routes/authRoutes.js';
@@ -41,9 +42,20 @@ const escapeHtml = (value = '') =>
     "'": '&#39;',
   })[char]);
 
+/**
+ * Replace a capture-guarded attribute value with a literal string.
+ * A replacer function is required: profile text can contain `$&`/`$'`, which a
+ * replacement string would expand and could balloon the response.
+ */
+const replaceAttr = (html, pattern, value) =>
+  html.replace(pattern, (_match, before, after) => before + escapeHtml(value) + after);
+
 /** Rewrite the SPA shell so crawlers and link previews see route-specific tags. */
 const renderSeoHtml = (html, meta) => {
-  let output = html.replace(/<title[^>]*>[\s\S]*?<\/title>/, `<title>${escapeHtml(meta.title)}</title>`);
+  let output = html.replace(
+    /<title[^>]*>[\s\S]*?<\/title>/,
+    () => `<title>${escapeHtml(meta.title)}</title>`
+  );
   const attrs = [
     ['seo-description', 'content', meta.description],
     ['seo-robots', 'content', meta.noindex ? 'noindex, nofollow' : 'index, follow'],
@@ -57,16 +69,14 @@ const renderSeoHtml = (html, meta) => {
     ['seo-canonical', 'href', meta.canonical],
   ];
   for (const [id, attr, value] of attrs) {
-    output = output.replace(
-      new RegExp(`(id="${id}"[^>]*${attr}=")[^"]*(")`),
-      `$1${escapeHtml(value)}$2`
-    );
+    output = replaceAttr(output, new RegExp(`(id="${id}"[^>]*${attr}=")[^"]*(")`), value);
   }
   if (meta.jsonLd) {
     const json = JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c');
     output = output.replace(
       '</head>',
-      `    <script type="application/ld+json" id="${meta.jsonLdId || 'jsonld-profile'}">${json}</script>\n  </head>`
+      () =>
+        `    <script type="application/ld+json" id="${meta.jsonLdId || 'jsonld-profile'}">${json}</script>\n  </head>`
     );
   }
   return output;
@@ -245,11 +255,7 @@ const PUBLIC_META = {
 };
 
 /** Public origin of the current request, so custom domains need no extra config. */
-const siteOrigin = (req) =>
-  (CLIENT_URL === 'http://localhost:5173' || !CLIENT_URL
-    ? `${req.protocol}://${req.get('host')}`
-    : CLIENT_URL
-  ).replace(/\/+$/, '');
+const siteOrigin = (req) => publicOrigin(req);
 
 if (fs.existsSync(clientDist)) {
   // index:false so every HTML route passes through the metadata renderer below.
