@@ -12,6 +12,8 @@ import { useToast } from '../context/ToastContext.jsx';
 import { formatTime, timeAgo } from '../utils/constants.js';
 import { useDocumentTitle } from '../hooks/index.js';
 
+const ACK_TIMEOUT_MS = 8000;
+
 export default function Messages() {
   useDocumentTitle('Messages');
   const { user } = useAuth();
@@ -30,13 +32,25 @@ export default function Messages() {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const typingTimer = useRef(null);
+  const listRequest = useRef(0);
+  const threadRequest = useRef(0);
+  // Id of the partner whose thread is currently loaded (null while loading).
+  const loadedThreadFor = useRef(null);
+  // Messages that arrived over the socket while the REST thread was loading.
+  const bufferedMessages = useRef([]);
+  const sendingRef = useRef(false);
 
   const loadConversations = useCallback(() => {
+    const reqId = ++listRequest.current;
     messageApi
       .conversations()
-      .then(({ data }) => setConversations(data.data))
+      .then(({ data }) => {
+        if (reqId === listRequest.current) setConversations(data.data);
+      })
       .catch(() => {})
-      .finally(() => setLoadingList(false));
+      .finally(() => {
+        if (reqId === listRequest.current) setLoadingList(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -44,28 +58,53 @@ export default function Messages() {
   }, [loadConversations]);
 
   useEffect(() => {
+    // Switching partners: clear typing state and any half-received buffer.
+    setTyping(false);
+    clearTimeout(typingTimer.current);
+    bufferedMessages.current = [];
+    loadedThreadFor.current = null;
+
     if (!userId) {
       setThread(null);
-      return;
+      setLoadingThread(false);
+      return undefined;
     }
-    let alive = true;
+
+    const reqId = ++threadRequest.current;
+    setThread(null);
     setLoadingThread(true);
+
     messageApi
       .thread(userId)
       .then(({ data }) => {
-        if (!alive) return;
-        setThread(data.data);
+        if (reqId !== threadRequest.current) return;
+        const base = data.data;
+        const seen = new Set((base.messages || []).map((m) => String(m.id)));
+        const merged = [...(base.messages || [])];
+        for (const msg of bufferedMessages.current) {
+          if (!seen.has(String(msg.id))) {
+            seen.add(String(msg.id));
+            merged.push(msg);
+          }
+        }
+        bufferedMessages.current = [];
+        loadedThreadFor.current = String(userId);
+        setThread({ ...base, messages: merged });
         setUnread((n) => Math.max(0, n - 1));
         refreshUnread();
       })
       .catch((err) => {
-        if (!alive) return;
+        if (reqId !== threadRequest.current) return;
         toast.error(errorMessage(err));
         setThread(null);
       })
-      .finally(() => alive && setLoadingThread(false));
+      .finally(() => {
+        if (reqId === threadRequest.current) setLoadingThread(false);
+      });
+
     return () => {
-      alive = false;
+      // Invalidate in-flight loads when the partner changes or component unmounts.
+      if (reqId === threadRequest.current) threadRequest.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
@@ -79,89 +118,176 @@ export default function Messages() {
     const onMessage = (msg) => {
       const partnerId = String(msg.senderId);
       const mine = String(msg.receiverId) === String(user.id);
-      if (userId && (String(msg.senderId) === String(userId) || (mine && partnerId === String(userId)))) {
-        setThread((t) =>
-          t && !t.messages.some((m) => String(m.id) === String(msg.id))
-            ? { ...t, messages: [...t.messages, msg] }
-            : t
-        );
-        if (String(msg.senderId) === String(userId)) messageApi.markRead(userId).catch(() => {});
+      const belongs = userId && (String(msg.senderId) === String(userId) || (mine && partnerId === String(userId)));
+      if (belongs) {
+        if (loadedThreadFor.current === String(userId)) {
+          setThread((t) =>
+            t && !t.messages.some((m) => String(m.id) === String(msg.id))
+              ? { ...t, messages: [...t.messages, msg] }
+              : t
+          );
+        } else {
+          // Thread still loading: hold it until the REST response arrives.
+          bufferedMessages.current.push(msg);
+        }
+        if (String(msg.senderId) === String(userId)) {
+          messageApi
+            .markRead(userId)
+            .then(() => refreshUnread())
+            .catch(() => {});
+        }
       }
       loadConversations();
     };
-    const onRead = ({ by }) => {
+    const onRead = ({ by } = {}) => {
       if (userId && String(by) === String(userId)) {
         setThread((t) =>
           t ? { ...t, messages: t.messages.map((m) => ({ ...m, readStatus: true })) } : t
         );
       }
     };
-    const onTyping = ({ userId: from, isTyping }) => {
+    const onTyping = ({ userId: from, isTyping } = {}) => {
       if (userId && String(from) === String(userId)) setTyping(Boolean(isTyping));
+    };
+    // After a reconnect, catch up on messages/conversations missed while offline.
+    const onResync = () => {
+      loadConversations();
+      if (userId) {
+        const reqId = ++threadRequest.current;
+        messageApi
+          .thread(userId)
+          .then(({ data }) => {
+            if (reqId !== threadRequest.current || loadedThreadFor.current !== String(userId)) return;
+            setThread((current) => {
+              if (!current) return current;
+              const seen = new Set(current.messages.map((m) => String(m.id)));
+              const extra = (data.data.messages || []).filter((m) => !seen.has(String(m.id)));
+              return extra.length ? { ...current, messages: [...current.messages, ...extra] } : current;
+            });
+          })
+          .catch(() => {});
+      }
     };
 
     socket.on('message:new', onMessage);
     socket.on('message:read', onRead);
     socket.on('typing', onTyping);
+    window.addEventListener('chat:resync', onResync);
     return () => {
       socket.off('message:new', onMessage);
       socket.off('message:read', onRead);
       socket.off('typing', onTyping);
+      window.removeEventListener('chat:resync', onResync);
     };
-  }, [socket, userId, user, loadConversations, setUnread]);
+  }, [socket, userId, user, loadConversations, refreshUnread, setUnread]);
 
   const send = async () => {
     const body = text.trim();
-    if (!body || !thread || sending) return;
+    if (!body || !thread || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     setText('');
 
+    const partnerId = thread.partner.id;
     const optimistic = {
       id: `tmp-${Date.now()}`,
       senderId: user.id,
-      receiverId: thread.partner.id,
+      receiverId: partnerId,
       message: body,
       readStatus: false,
       createdAt: new Date().toISOString(),
       pending: true,
     };
-    setThread((t) => ({ ...t, messages: [...t.messages, optimistic] }));
+    setThread((t) => (t ? { ...t, messages: [...t.messages, optimistic] } : t));
 
-    const finalise = (msg) => {
-      setThread((t) =>
-        t
-          ? {
-              ...t,
-              messages: t.messages.map((m) =>
-                m.id === optimistic.id ? { ...msg, pending: false } : m
-              ),
-            }
-          : t
-      );
+    const replaceOptimistic = (serverMsg) => {
+      setThread((t) => {
+        if (!t) return t;
+        const hasOptimistic = t.messages.some((m) => m.id === optimistic.id);
+        if (hasOptimistic) {
+          return {
+            ...t,
+            messages: t.messages.map((m) =>
+              m.id === optimistic.id ? { ...serverMsg, pending: false } : m
+            ),
+          };
+        }
+        // A late ack can arrive after we already reconciled: append it once.
+        if (t.messages.some((m) => String(m.id) === String(serverMsg.id))) return t;
+        return { ...t, messages: [...t.messages, { ...serverMsg, pending: false }] };
+      });
+    };
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      sendingRef.current = false;
+      setSending(false);
+    };
+
+    const finalise = (serverMsg) => {
+      if (settled) return;
+      replaceOptimistic(serverMsg);
+      finish();
       loadConversations();
     };
 
     const fail = (message) => {
+      if (settled) return;
       setThread((t) => (t ? { ...t, messages: t.messages.filter((m) => m.id !== optimistic.id) } : t));
-      setText(body);
+      // Only restore the draft if the user has not started typing something else.
+      setText((current) => (current ? current : body));
       toast.error(message || 'Message could not be sent.');
-      setSending(false);
+      finish();
+    };
+
+    const reconcile = () => {
+      messageApi
+        .thread(partnerId)
+        .then(({ data }) => {
+          if (settled) return;
+          const serverMsgs = data.data.messages || [];
+          const sentAt = new Date(optimistic.createdAt).getTime() - 5000;
+          const match = serverMsgs.find(
+            (m) =>
+              String(m.senderId) === String(user.id) &&
+              m.message === body &&
+              new Date(m.createdAt).getTime() >= sentAt
+          );
+          if (match) finalise(match);
+          else fail('Message delivery could not be confirmed. Please check your connection and try again.');
+        })
+        .catch(() => fail('Message delivery could not be confirmed. Please check your connection and try again.'));
     };
 
     if (socket?.connected) {
-      socket.emit('message:send', { receiverId: thread.partner.id, message: body }, (res) => {
-        setSending(false);
-        if (res?.success) finalise(res.data);
-        else fail(res?.message);
+      let timedOut = false;
+      const timeout = setTimeout(() => {
+        if (settled) return;
+        timedOut = true;
+        // No ack arrived. Do not blindly re-send (could duplicate); ask the
+        // server whether the message actually landed and reconcile.
+        reconcile();
+      }, ACK_TIMEOUT_MS);
+
+      socket.emit('message:send', { receiverId: partnerId, message: body }, (res) => {
+        clearTimeout(timeout);
+        if (res?.success) {
+          // Even if we timed out and failed earlier, a late success means the
+          // message exists server-side: show it without duplicating.
+          if (timedOut && settled) replaceOptimistic(res.data);
+          else finalise(res.data);
+        } else if (!settled) {
+          fail(res?.message);
+        }
       });
     } else {
       try {
-        const { data } = await messageApi.send(thread.partner.id, body);
+        const { data } = await messageApi.send(partnerId, body);
         finalise(data.data);
       } catch (err) {
         fail(errorMessage(err));
-      } finally {
-        setSending(false);
       }
     }
   };

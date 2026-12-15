@@ -31,8 +31,16 @@ export const connectDB = async (uri) => {
     if (!uri.startsWith('mongodb+srv://') || !isSrvLookupFailure(err)) throw err;
 
     console.warn('[db] SRV DNS lookup was refused by the system resolver — retrying with public DNS.');
-    dns.setServers(PUBLIC_DNS);
-    await mongoose.connect(uri, options);
+    // The fallback is temporary: restore the operator's configured resolvers
+    // even when the retry fails so later DNS calls stay inside the intended
+    // boundary (for example an internal resolver required by the deployment).
+    const previousServers = dns.getServers();
+    try {
+      dns.setServers(PUBLIC_DNS);
+      await mongoose.connect(uri, options);
+    } finally {
+      dns.setServers(previousServers);
+    }
   }
 
   console.log(`[db] connected to ${mongoose.connection.host}/${mongoose.connection.name}`);

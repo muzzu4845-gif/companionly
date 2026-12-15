@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FiCheck, FiSearch, FiShield, FiSlash, FiUserCheck, FiUsers, FiX } from 'react-icons/fi';
 import Avatar from '../components/Avatar.jsx';
@@ -27,8 +27,10 @@ export default function AdminUsers() {
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const requestRef = useRef(0);
 
   useEffect(() => {
+    const req = ++requestRef.current;
     setLoading(true);
     adminApi
       .users({
@@ -40,11 +42,16 @@ export default function AdminUsers() {
         limit: 12,
       })
       .then(({ data }) => {
+        if (req !== requestRef.current) return;
         setUsers(data.data);
         setPagination(data.pagination);
       })
-      .catch((err) => toast.error(errorMessage(err)))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (req === requestRef.current) toast.error(errorMessage(err));
+      })
+      .finally(() => {
+        if (req === requestRef.current) setLoading(false);
+      });
 
     const next = new URLSearchParams();
     Object.entries(filters).forEach(([k, v]) => {

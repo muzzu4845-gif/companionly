@@ -25,10 +25,9 @@ export default function Dashboard() {
   useDocumentTitle('Dashboard');
   const { user, isCompanion } = useAuth();
   const { unread } = useSocket();
-  const { ids, toggle } = useFavorites();
+  const { ids: favoriteIds, toggle } = useFavorites();
 
   const [bookings, setBookings] = useState([]);
-  const [favorites, setFavorites] = useState([]);
   const [connections, setConnections] = useState([]);
   const [suggested, setSuggested] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,11 +37,7 @@ export default function Dashboard() {
     setLoading(true);
 
     const requests = isCompanion
-      ? [
-          bookingApi.received(),
-          connectionApi.received(),
-          Promise.resolve({ data: { data: [] } }),
-        ]
+      ? [bookingApi.received(), connectionApi.received(), Promise.resolve({ data: { data: [] } })]
       : [bookingApi.my(), Promise.resolve({ data: { data: [] } }), profileApi.list({ limit: 3, sort: 'newest' })];
 
     Promise.allSettled(requests).then((results) => {
@@ -51,13 +46,6 @@ export default function Dashboard() {
       setBookings(pick(results[0]));
       if (isCompanion) setConnections(pick(results[1]));
       else setSuggested(pick(results[2]));
-
-      if (!isCompanion) {
-        profileApi
-          .favorites()
-          .then(({ data }) => alive && setFavorites(data.data))
-          .catch(() => {});
-      }
       setLoading(false);
     });
 
@@ -112,7 +100,7 @@ export default function Dashboard() {
           <>
             <StatCard icon={FiClock} label="Pending requests" value={pending.length} tone="amber" hint="Waiting for a reply" />
             <StatCard icon={FiCheckCircle} label="Accepted meetups" value={accepted.length} tone="green" hint="Confirmed plans" />
-            <StatCard icon={FiHeart} label="Saved companions" value={favorites.length} tone="pink" hint="Your favourites" />
+            <StatCard icon={FiHeart} label="Saved companions" value={favoriteIds.size} tone="pink" hint="Your favourites" />
             <StatCard icon={FiMessageCircle} label="Unread messages" value={unread} tone="brand" hint="Open your inbox" />
           </>
         )}
@@ -231,7 +219,7 @@ export default function Dashboard() {
               ) : suggested.length ? (
                 <div className="space-y-4">
                   {suggested.slice(0, 2).map((p, i) => (
-                    <ProfileCard key={p.id} profile={p} index={i} favorited={ids.has(p.id)} onFavorite={toggle} />
+                    <ProfileCard key={p.id} profile={p} index={i} favorited={favoriteIds.has(p.id)} onFavorite={toggle} />
                   ))}
                 </div>
               ) : (

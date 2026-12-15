@@ -343,7 +343,7 @@ export default function ProfileDetail() {
             )}
           </div>
 
-          {isCompanion && profile.photos?.length > 1 && (
+          {isCompanion && profile.photos?.length > 0 && (
             <div className="card p-6">
               <h2 className="font-display text-lg font-bold text-navy-800">Photos</h2>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

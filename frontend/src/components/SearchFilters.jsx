@@ -10,7 +10,7 @@ const MultiChips = ({ options = [], value = [], onChange, max = 4 }) => {
   };
   return (
     <div className="flex flex-wrap gap-1.5">
-      {options.slice(0, 14).map((opt) => {
+      {options.map((opt) => {
         const active = value.includes(opt);
         return (
           <button
@@ -34,7 +34,7 @@ const MultiChips = ({ options = [], value = [], onChange, max = 4 }) => {
 
 export default function SearchFilters({ meta, filters, onChange, onReset, total }) {
   const [expanded, setExpanded] = useState(false);
-  const set = (patch) => onChange({ ...filters, ...patch });
+  const set = (patch) => onChange({ ...filters, page: 1, ...patch });
 
   const activeCount = [
     filters.city,

@@ -11,14 +11,27 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('companionly_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+    // Remember which session this request belongs to so a late 401 from an old
+    // token cannot sign out a newer login.
+    config.authToken = token;
+  }
   return config;
 });
 
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
+    const url = error.config?.url || '';
+    const sentToken = error.config?.authToken || '';
+    const currentToken = localStorage.getItem('companionly_token');
+    if (
+      error.response?.status === 401 &&
+      !url.includes('/auth/login') &&
+      currentToken &&
+      sentToken === currentToken
+    ) {
       localStorage.removeItem('companionly_token');
       window.dispatchEvent(new CustomEvent('auth:expired'));
     }

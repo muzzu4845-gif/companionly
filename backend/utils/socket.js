@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import Message from '../models/Message.js';
 import { verifyToken } from '../utils/token.js';
 import { canCommunicate } from '../controllers/messageController.js';
+import { consumeMessageQuota } from '../utils/messageQuota.js';
 
 /** userId -> Set<socketId> */
 const connections = new Map();
@@ -21,6 +22,9 @@ const removeSocket = (userId, socketId) => {
   return set.size;
 };
 
+/** Event arguments are client-controlled: never destructure a non-object. */
+const asObject = (value) => (value && typeof value === 'object' ? value : {});
+
 export const initSocket = (io) => {
   io.use(async (socket, next) => {
     try {
@@ -29,31 +33,84 @@ export const initSocket = (io) => {
       const payload = verifyToken(token);
       const user = await User.findById(payload.id);
       if (!user || !user.isActive) return next(new Error('Account unavailable'));
-      socket.user = { id: String(user._id), name: user.name, role: user.role };
+      if (Number(payload.tv || 0) !== Number(user.tokenVersion || 0)) {
+        return next(new Error('Session expired'));
+      }
+      socket.user = {
+        id: String(user._id),
+        name: user.name,
+        role: user.role,
+        emailVerified: Boolean(user.emailVerified),
+        tokenVersion: Number(user.tokenVersion || 0),
+        expiresAt: payload.exp ? payload.exp * 1000 : null,
+      };
       return next();
     } catch {
       return next(new Error('Invalid session'));
     }
   });
 
-  io.on('connection', async (socket) => {
+  io.on('connection', (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
 
-    const size = addSocket(userId, socket.id);
-    if (size === 1) {
-      await User.updateOne({ _id: userId }, { isOnline: true, lastSeen: new Date() });
-      socket.broadcast.emit('presence:update', { userId, isOnline: true });
+    addSocket(userId, socket.id);
+
+    // Existing sockets must honour the token's own expiry, not just the
+    // handshake check.
+    let expiryTimer = null;
+    if (socket.user.expiresAt) {
+      const delay = Math.min(Math.max(socket.user.expiresAt - Date.now(), 0), 2147483647);
+      expiryTimer = setTimeout(() => {
+        socket.emit('session:revoked', { reason: 'Session expired' });
+        socket.disconnect(true);
+      }, delay);
     }
 
-    socket.on('message:send', async (payload = {}, ack = () => {}) => {
+    // Register listeners before any await: a disconnect that happens while we
+    // write presence would otherwise be missed forever.
+    socket.on('disconnect', () => {
+      if (expiryTimer) clearTimeout(expiryTimer);
+      const remaining = removeSocket(userId, socket.id);
+      if (remaining === 0) {
+        User.updateOne({ _id: userId }, { isOnline: false, lastSeen: new Date() })
+          .then(() => socket.broadcast.emit('presence:update', { userId, isOnline: false }))
+          .catch((err) => console.error('[socket] presence update failed:', err.message));
+      }
+    });
+
+    socket.on('message:send', async (payload, ack) => {
+      const reply = (data) => {
+        if (typeof ack === 'function') ack(data);
+      };
       try {
-        const { receiverId, message } = payload;
+        const { receiverId, message } = asObject(payload);
         if (!receiverId || !message || !String(message).trim()) {
-          return ack({ success: false, message: 'Message cannot be empty' });
+          return reply({ success: false, message: 'Message cannot be empty' });
         }
+        if (!consumeMessageQuota(userId)) {
+          return reply({ success: false, message: 'You are sending messages too quickly.' });
+        }
+
+        // Match the REST route: unverified senders cannot create messages and
+        // a revoked or suspended session cannot keep sending on an old socket.
+        const sender = await User.findById(userId).select('emailVerified isActive tokenVersion');
+        if (!sender || !sender.isActive) {
+          socket.emit('session:revoked', { reason: 'Account unavailable' });
+          socket.disconnect(true);
+          return reply({ success: false, message: 'Your session has ended. Please sign in again.' });
+        }
+        if (Number(sender.tokenVersion || 0) !== socket.user.tokenVersion) {
+          socket.emit('session:revoked', { reason: 'Session expired' });
+          socket.disconnect(true);
+          return reply({ success: false, message: 'Your session has ended. Please sign in again.' });
+        }
+        if (!sender.emailVerified) {
+          return reply({ success: false, message: 'Please verify your email before sending messages.' });
+        }
+
         if (!(await canCommunicate(userId, receiverId))) {
-          return ack({ success: false, message: 'You are not allowed to message this member' });
+          return reply({ success: false, message: 'You are not allowed to message this member' });
         }
 
         const doc = await Message.create({
@@ -70,40 +127,71 @@ export const initSocket = (io) => {
           createdAt: doc.createdAt,
         };
         io.to(`user:${receiverId}`).emit('message:new', dto);
-        ack({ success: true, data: dto });
-        return undefined;
+        return reply({ success: true, data: dto });
       } catch (err) {
         console.error('[socket] message:send failed:', err.message);
-        return ack({ success: false, message: 'Could not send message' });
+        return reply({ success: false, message: 'Could not send message' });
       }
     });
 
-    socket.on('message:read', async ({ partnerId } = {}) => {
-      if (!partnerId) return;
-      const result = await Message.updateMany(
-        { senderId: partnerId, receiverId: userId, readStatus: false },
-        { $set: { readStatus: true } }
-      );
-      if (result.modifiedCount) {
-        io.to(`user:${partnerId}`).emit('message:read', { by: userId });
+    socket.on('message:read', async (payload) => {
+      try {
+        const { partnerId } = asObject(payload);
+        if (!partnerId) return;
+        const result = await Message.updateMany(
+          { senderId: partnerId, receiverId: userId, readStatus: false },
+          { $set: { readStatus: true } }
+        );
+        // Managing one's own inbox is fine after a block, but notifying the
+        // blocked party is not. Only emit while the pair may still communicate.
+        if (result.modifiedCount && (await canCommunicate(userId, partnerId))) {
+          io.to(`user:${partnerId}`).emit('message:read', { by: userId });
+        }
+      } catch (err) {
+        console.error('[socket] message:read failed:', err.message);
       }
     });
 
-    socket.on('typing', ({ receiverId, isTyping } = {}) => {
+    socket.on('typing', async (payload) => {
+      const { receiverId, isTyping } = asObject(payload);
       if (!receiverId) return;
-      socket.to(`user:${receiverId}`).emit('typing', { userId, isTyping: Boolean(isTyping) });
-    });
-
-    socket.on('disconnect', async () => {
-      const remaining = removeSocket(userId, socket.id);
-      if (remaining === 0) {
-        await User.updateOne({ _id: userId }, { isOnline: false, lastSeen: new Date() });
-        socket.broadcast.emit('presence:update', { userId, isOnline: false });
+      try {
+        // Blocked or unrelated members must not receive typing signals.
+        if (!(await canCommunicate(userId, receiverId))) return;
+        socket.to(`user:${receiverId}`).emit('typing', { userId, isTyping: Boolean(isTyping) });
+      } catch (err) {
+        console.error('[socket] typing failed:', err.message);
       }
     });
+
+    // Presence snapshot lets newly connected clients learn who is already online.
+    socket.emit('presence:snapshot', { userIds: onlineUserIds() });
+
+    const size = connections.get(userId)?.size || 1;
+    if (size === 1) {
+      User.updateOne({ _id: userId }, { isOnline: true, lastSeen: new Date() })
+        .then(() => socket.broadcast.emit('presence:update', { userId, isOnline: true }))
+        .catch((err) => console.error('[socket] presence update failed:', err.message));
+    }
   });
 
   return io;
 };
 
 export const onlineUserIds = () => [...connections.keys()];
+
+/**
+ * Force every live socket of an account offline. Used when an administrator
+ * suspends the account so the change applies without waiting for reconnect.
+ */
+export const disconnectUser = (io, userId, reason = 'Session ended') => {
+  if (!io || !userId) return 0;
+  const room = `user:${userId}`;
+  const sockets = io.sockets.adapter.rooms.get(room);
+  const count = sockets ? sockets.size : 0;
+  if (count) {
+    io.to(room).emit('session:revoked', { reason });
+    io.in(room).disconnectSockets(true);
+  }
+  return count;
+};

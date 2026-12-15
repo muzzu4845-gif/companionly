@@ -266,7 +266,9 @@ const seed = async () => {
 
   const companions = [];
   for (const [i, c] of COMPANIONS.entries()) {
-    const image = writeAvatar(i + 2, c.name);
+    // Keep companion avatar indices disjoint from the member avatars above so
+    // each seeded user gets its own generated image file.
+    const image = writeAvatar(MEMBERS.length + i + 2, c.name);
     companions.push(
       await User.create({
         name: c.name,

@@ -99,14 +99,20 @@ export const getConversation = asyncHandler(async (req, res) => {
   const other = await User.findById(otherId);
   if (!other) throw new ApiError(404, 'User not found.');
 
-  const messages = await Message.find({ conversationKey: conversationKey(req.user._id, otherId) })
-    .sort({ createdAt: 1 })
+  // Fetch the newest 500 messages, then reverse so the thread stays chronological.
+  const newest = await Message.find({ conversationKey: conversationKey(req.user._id, otherId) })
+    .sort({ createdAt: -1 })
     .limit(500);
+  const messages = newest.reverse();
 
-  await Message.updateMany(
+  const readResult = await Message.updateMany(
     { senderId: otherId, receiverId: req.user._id, readStatus: false },
     { $set: { readStatus: true } }
   );
+  const io = req.app.get('io');
+  if (io && readResult.modifiedCount) {
+    io.to(`user:${otherId}`).emit('message:read', { by: String(req.user._id) });
+  }
 
   res.json({
     success: true,
@@ -170,7 +176,9 @@ export const markRead = asyncHandler(async (req, res) => {
     { $set: { readStatus: true } }
   );
   const io = req.app.get('io');
-  if (io && result.modifiedCount) {
+  // The receiver may always tidy their own inbox, but a blocked member must
+  // not be notified.
+  if (io && result.modifiedCount && (await canCommunicate(req.user._id, req.params.userId))) {
     io.to(`user:${req.params.userId}`).emit('message:read', { by: String(req.user._id) });
   }
   res.json({ success: true, updated: result.modifiedCount });

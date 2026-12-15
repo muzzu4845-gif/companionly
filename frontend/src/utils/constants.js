@@ -58,4 +58,8 @@ export const timeAgo = (value) => {
   return formatDate(value, { year: 'numeric', weekday: undefined });
 };
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+export const todayISO = () => {
+  // Local calendar date (toISOString would shift to the previous day in UTC+).
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};

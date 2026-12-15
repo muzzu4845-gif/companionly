@@ -53,25 +53,29 @@ export default function BookingCard({ booking, onAccept, onReject, onCancel, onC
 
         {showActions && (
           <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
-            {canAccept && (
+            {canAccept && (onAccept || onReject) && (
               <>
-                <button type="button" onClick={() => onAccept?.(booking)} disabled={busy} className="btn-primary btn-sm">
-                  Accept
-                </button>
-                <button type="button" onClick={() => onReject?.(booking)} disabled={busy} className="btn-outline btn-sm">
-                  Decline
-                </button>
+                {onAccept && (
+                  <button type="button" onClick={() => onAccept(booking)} disabled={busy} className="btn-primary btn-sm">
+                    Accept
+                  </button>
+                )}
+                {onReject && (
+                  <button type="button" onClick={() => onReject(booking)} disabled={busy} className="btn-outline btn-sm">
+                    Decline
+                  </button>
+                )}
               </>
             )}
-            {canComplete && (
-              <button type="button" onClick={() => onComplete?.(booking)} disabled={busy} className="btn-secondary btn-sm">
+            {canComplete && onComplete && (
+              <button type="button" onClick={() => onComplete(booking)} disabled={busy} className="btn-secondary btn-sm">
                 Mark completed
               </button>
             )}
-            {canCancel && (
+            {canCancel && onCancel && (
               <button
                 type="button"
-                onClick={() => onCancel?.(booking)}
+                onClick={() => onCancel(booking)}
                 disabled={busy}
                 className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50"
               >

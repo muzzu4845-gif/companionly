@@ -10,7 +10,7 @@ import { useDocumentTitle } from '../hooks/index.js';
 
 export default function VerifyEmail() {
   useDocumentTitle('Verify your email');
-  const { user, refresh } = useAuth();
+  const { user, setUser } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
@@ -28,7 +28,7 @@ export default function VerifyEmail() {
     try {
       const { data } = await authApi.verifyEmail(code.trim());
       toast.success(data.message);
-      await refresh();
+      if (data.user) setUser(data.user);
       navigate('/dashboard', { replace: true });
     } catch (err) {
       toast.error(errorMessage(err));

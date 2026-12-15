@@ -246,11 +246,15 @@ npm run build     # production build (verified)
 
 ## Production notes
 
-1. Set `NODE_ENV=production`, a strong `JWT_SECRET`, `SHOW_DEV_CODES=false` and real SMTP credentials.
+1. Set `NODE_ENV=production`, a strong `JWT_SECRET` (32+ chars; the server refuses to start
+   without it), `SHOW_DEV_CODES=false` and real SMTP credentials (SMTP is required in production).
 2. Point `MONGO_URI` at your managed MongoDB instance.
-3. `npm run build` in `frontend` — the Express server automatically serves `frontend/dist` and
-   the SPA fallback, so the whole app runs on one origin/port.
-4. Serve behind HTTPS; set `CLIENT_URL` to your public origin and configure `VITE_SOCKET_URL`.
+3. Configure the frontend environment **before** building: set `VITE_API_URL` (e.g. `/api`) and
+   `VITE_SOCKET_URL` (your public origin) in `frontend/.env`, then run `npm run build` in
+   `frontend`. These values are baked into the bundle, so rebuild whenever they change. The
+   Express server automatically serves `frontend/dist` and the SPA fallback, so the whole app
+   runs on one origin/port.
+4. Serve behind HTTPS; set `CLIENT_URL` to your public origin.
 5. Back up `backend/uploads/` (or move uploads to object storage).
 
 ---

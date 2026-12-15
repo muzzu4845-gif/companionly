@@ -33,11 +33,17 @@ export const sendConnectionRequest = asyncHandler(async (req, res) => {
     return res.json({ success: true, message: 'Connection request re-sent.', data: shape(existing) });
   }
 
-  const conn = await Connection.create({
-    requesterId: req.user._id,
-    companionId: companion._id,
-    message: String(message).slice(0, 500),
-  });
+  let conn;
+  try {
+    conn = await Connection.create({
+      requesterId: req.user._id,
+      companionId: companion._id,
+      message: String(message).slice(0, 500),
+    });
+  } catch (err) {
+    if (err?.code === 11000) throw new ApiError(409, 'Your request is already pending.');
+    throw err;
+  }
   res.status(201).json({
     success: true,
     message: `Connection request sent to ${companion.name}.`,
@@ -64,14 +70,13 @@ export const sentConnections = asyncHandler(async (req, res) => {
 
 const respond = (decision) =>
   asyncHandler(async (req, res) => {
-    const conn = await Connection.findOne({
-      _id: req.params.id,
-      companionId: req.user._id,
-      status: 'pending',
-    }).populate('requesterId', 'name profileImage gender age location');
-    if (!conn) throw new ApiError(404, 'Pending request not found.');
-    conn.status = decision;
-    await conn.save();
+    // Atomic: only the first decision on a pending record takes effect.
+    const conn = await Connection.findOneAndUpdate(
+      { _id: req.params.id, companionId: req.user._id, status: 'pending' },
+      { $set: { status: decision } },
+      { new: true }
+    ).populate('requesterId', 'name profileImage gender age location');
+    if (!conn) throw new ApiError(409, 'This request is no longer pending. Refresh to see its latest status.');
     res.json({
       success: true,
       message: decision === 'accepted' ? 'Connection accepted. You can now chat.' : 'Connection declined.',

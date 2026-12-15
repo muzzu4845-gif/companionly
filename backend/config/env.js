@@ -8,3 +8,11 @@ import dotenv from 'dotenv';
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
+
+// Refuse to boot with no JWT signing secret instead of silently using a
+// repository-known fallback that would let anyone forge sessions.
+if (!String(process.env.JWT_SECRET || '').trim()) {
+  throw new Error(
+    'JWT_SECRET is not configured. Copy backend/.env.example to backend/.env and set a long random secret.'
+  );
+}

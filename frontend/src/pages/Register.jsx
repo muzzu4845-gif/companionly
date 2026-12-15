@@ -39,11 +39,13 @@ export default function Register() {
 
   const age = useMemo(() => {
     if (!form.dateOfBirth) return null;
-    const dob = new Date(form.dateOfBirth);
+    const dob = new Date(`${form.dateOfBirth}T00:00:00Z`);
     if (Number.isNaN(dob.getTime())) return null;
-    let a = new Date().getFullYear() - dob.getFullYear();
-    const m = new Date().getMonth() - dob.getMonth();
-    if (m < 0 || (m === 0 && new Date().getDate() < dob.getDate())) a -= 1;
+    // Match the backend calculation, which uses UTC calendar fields.
+    const now = new Date();
+    let a = now.getUTCFullYear() - dob.getUTCFullYear();
+    const m = now.getUTCMonth() - dob.getUTCMonth();
+    if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) a -= 1;
     return a;
   }, [form.dateOfBirth]);
 
@@ -129,7 +131,12 @@ export default function Register() {
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setRole(opt.value)}
+                onClick={() => {
+                  setRole(opt.value);
+                  // Keep the hidden gender in sync with the chosen role so the
+                  // submit-time validation cannot fail unexpectedly.
+                  if (opt.value === 'companion') set({ gender: 'female' });
+                }}
                 className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
                   role === opt.value
                     ? 'border-brand-500 bg-brand-50/70 ring-1 ring-brand-200'

@@ -12,49 +12,45 @@ import { useDocumentTitle } from '../hooks/index.js';
 
 const toList = (value) => (Array.isArray(value) ? value.join(', ') : value || '');
 
+const formFromUser = (user) => ({
+  name: user.name || '',
+  phone: user.phone || '',
+  city: user.location?.city || '',
+  country: user.location?.country || '',
+  bio: user.bio || '',
+  interests: toList(user.interests),
+  languages: toList(user.languages),
+  hobbies: toList(user.hobbies),
+  availability: user.availability || [],
+  availabilityNote: user.availabilityNote || '',
+  profileVisible: user.profileVisible !== false,
+  acceptingBookings: user.acceptingBookings !== false,
+});
+
 export default function MyProfile() {
   useDocumentTitle('My profile');
-  const { user, isCompanion, refresh, setUser } = useAuth();
+  const { user, isCompanion, setUser } = useAuth();
   const toast = useToast();
   const avatarInput = useRef(null);
   const photoInput = useRef(null);
+  // Only (re)initialise the form when a different account loads, so a photo
+  // upload or background refresh cannot wipe unsaved edits.
+  const formOwner = useRef(null);
 
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    city: '',
-    country: '',
-    bio: '',
-    interests: '',
-    languages: '',
-    hobbies: '',
-    availability: [],
-    availabilityNote: '',
-    profileVisible: true,
-    acceptingBookings: true,
-    showPhone: false,
-  });
+  const [form, setForm] = useState(() => formFromUser({ location: {}, availability: [] }));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
-    setForm({
-      name: user.name || '',
-      phone: user.phone || '',
-      city: user.location?.city || '',
-      country: user.location?.country || '',
-      bio: user.bio || '',
-      interests: toList(user.interests),
-      languages: toList(user.languages),
-      hobbies: toList(user.hobbies),
-      availability: user.availability || [],
-      availabilityNote: user.availabilityNote || '',
-      profileVisible: user.profileVisible !== false,
-      acceptingBookings: user.acceptingBookings !== false,
-      showPhone: Boolean(user.showPhone),
-    });
+    if (!user || formOwner.current === user.id) return;
+    formOwner.current = user.id;
+    setForm(formFromUser(user));
   }, [user]);
+
+  const resetForm = () => {
+    if (user) setForm(formFromUser(user));
+  };
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -81,11 +77,10 @@ export default function MyProfile() {
         availabilityNote: form.availabilityNote,
         profileVisible: form.profileVisible,
         acceptingBookings: form.acceptingBookings,
-        showPhone: form.showPhone,
       });
       toast.success(data.message || 'Profile updated.');
+      // The update response is authoritative; no follow-up GET needed.
       setUser((u) => ({ ...u, ...data.data }));
-      await refresh();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -104,7 +99,6 @@ export default function MyProfile() {
       const { data } = await profileApi.upload(file, field);
       toast.success('Image uploaded.');
       setUser((u) => ({ ...u, ...data.user }));
-      await refresh();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -113,13 +107,17 @@ export default function MyProfile() {
   };
 
   const removePhoto = async (url) => {
+    if (galleryBusy) return;
+    setGalleryBusy(true);
     try {
       const nextPhotos = (user.photos || []).filter((p) => p !== url);
-      await profileApi.update(user.id, { photos: nextPhotos });
-      await refresh();
+      const { data } = await profileApi.update(user.id, { photos: nextPhotos });
+      setUser((u) => ({ ...u, ...data.data }));
       toast.success('Photo removed.');
     } catch (err) {
       toast.error(errorMessage(err));
+    } finally {
+      setGalleryBusy(false);
     }
   };
 
@@ -200,7 +198,8 @@ export default function MyProfile() {
                     <button
                       type="button"
                       onClick={() => removePhoto(p)}
-                      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-navy-900/70 text-white opacity-0 transition group-hover:opacity-100"
+                      disabled={galleryBusy}
+                      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-navy-900/70 text-white opacity-0 transition group-hover:opacity-100 disabled:cursor-not-allowed"
                       aria-label="Remove photo"
                     >
                       <FiTrash2 className="h-3.5 w-3.5" />
@@ -223,7 +222,7 @@ export default function MyProfile() {
               label="Phone (private)"
               value={form.phone}
               onChange={(e) => set({ phone: e.target.value })}
-              hint="Only shared if you enable it below"
+              hint="Never shown publicly"
             />
             <Input label="City" value={form.city} onChange={(e) => set({ city: e.target.value })} placeholder="Mumbai" />
             <Input label="Country" value={form.country} onChange={(e) => set({ country: e.target.value })} placeholder="India" />
@@ -312,16 +311,10 @@ export default function MyProfile() {
               />
             </>
           )}
-          <Toggle
-            checked={form.showPhone}
-            onChange={(v) => set({ showPhone: v })}
-            label="Share my phone number with confirmed bookings"
-            description="Off by default. Your email is never shown publicly."
-          />
         </section>
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => refresh()} className="btn-outline">
+          <button type="button" onClick={resetForm} className="btn-outline">
             Reset changes
           </button>
           <button type="submit" disabled={busy} className="btn-primary">

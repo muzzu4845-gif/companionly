@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export function Field({ label, hint, error, required, children, htmlFor }) {
   return (
     <div>
@@ -13,26 +15,51 @@ export function Field({ label, hint, error, required, children, htmlFor }) {
   );
 }
 
-export function Input({ label, error, hint, required, className = '', ...props }) {
+export function Input({ label, error, hint, required, className = '', id, ...props }) {
+  const generated = useId();
+  const inputId = id || props.name || generated;
   return (
-    <Field label={label} error={error} hint={hint} required={required} htmlFor={props.id || props.name}>
-      <input className={`input ${error ? 'border-rose-300' : ''} ${className}`} {...props} />
+    <Field label={label} error={error} hint={hint} required={required} htmlFor={inputId}>
+      <input
+        id={inputId}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        className={`input ${error ? 'border-rose-300' : ''} ${className}`}
+        {...props}
+      />
     </Field>
   );
 }
 
-export function Textarea({ label, error, hint, required, className = '', rows = 4, ...props }) {
+export function Textarea({ label, error, hint, required, className = '', rows = 4, id, ...props }) {
+  const generated = useId();
+  const inputId = id || props.name || generated;
   return (
-    <Field label={label} error={error} hint={hint} required={required} htmlFor={props.id || props.name}>
-      <textarea rows={rows} className={`input resize-y ${error ? 'border-rose-300' : ''} ${className}`} {...props} />
+    <Field label={label} error={error} hint={hint} required={required} htmlFor={inputId}>
+      <textarea
+        id={inputId}
+        rows={rows}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        className={`input resize-y ${error ? 'border-rose-300' : ''} ${className}`}
+        {...props}
+      />
     </Field>
   );
 }
 
-export function Select({ label, error, hint, required, children, className = '', ...props }) {
+export function Select({ label, error, hint, required, children, className = '', id, ...props }) {
+  const generated = useId();
+  const inputId = id || props.name || generated;
   return (
-    <Field label={label} error={error} hint={hint} required={required} htmlFor={props.id || props.name}>
-      <select className={`input cursor-pointer ${error ? 'border-rose-300' : ''} ${className}`} {...props}>
+    <Field label={label} error={error} hint={hint} required={required} htmlFor={inputId}>
+      <select
+        id={inputId}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        className={`input cursor-pointer ${error ? 'border-rose-300' : ''} ${className}`}
+        {...props}
+      >
         {children}
       </select>
     </Field>

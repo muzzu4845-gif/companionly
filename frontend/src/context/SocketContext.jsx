@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext.jsx';
 import { messageApi } from '../services/endpoints.js';
@@ -11,12 +11,15 @@ export function SocketProvider({ children }) {
   const [socket, setSocket] = useState(null);
   const [unread, setUnread] = useState(0);
   const [onlineIds, setOnlineIds] = useState(() => new Set());
+  // Ignore unread counts from requests that were overtaken by a newer one.
+  const unreadRequest = useRef(0);
 
   const refreshUnread = useCallback(async () => {
     if (!user) return;
+    const seq = ++unreadRequest.current;
     try {
       const { data } = await messageApi.unread();
-      setUnread(data.count);
+      if (seq === unreadRequest.current) setUnread(data.count);
     } catch {
       /* ignore */
     }
@@ -25,6 +28,7 @@ export function SocketProvider({ children }) {
   useEffect(() => {
     if (!user) {
       setUnread(0);
+      setOnlineIds(new Set());
       return undefined;
     }
     refreshUnread();
@@ -36,20 +40,36 @@ export function SocketProvider({ children }) {
       reconnectionAttempts: 8,
     });
 
-    s.on('connect', () => {
+    const markSelfOnline = () =>
       setOnlineIds((prev) => new Set(prev).add(String(user.id)));
+
+    s.on('connect', () => {
+      markSelfOnline();
+      // Reconnected or first connected: catch up on anything missed.
+      refreshUnread();
+      window.dispatchEvent(new CustomEvent('chat:resync'));
+    });
+    s.on('presence:snapshot', ({ userIds } = {}) => {
+      setOnlineIds(new Set((Array.isArray(userIds) ? userIds : []).map(String)));
     });
     s.on('message:new', (message) => {
       if (String(message.receiverId) === String(user.id)) setUnread((n) => n + 1);
       window.dispatchEvent(new CustomEvent('chat:message', { detail: message }));
     });
-    s.on('presence:update', ({ userId, isOnline }) => {
+    s.on('presence:update', ({ userId, isOnline } = {}) => {
+      if (!userId) return;
       setOnlineIds((prev) => {
         const next = new Set(prev);
         if (isOnline) next.add(String(userId));
         else next.delete(String(userId));
         return next;
       });
+    });
+    s.on('connect_error', (err) => {
+      // Expired credentials: surface it so the app can ask the user to log in.
+      if (/session expired|invalid session|authentication required/i.test(err?.message || '')) {
+        window.dispatchEvent(new CustomEvent('auth:expired'));
+      }
     });
 
     setSocket(s);

@@ -25,9 +25,21 @@ const bookingSchema = new mongoose.Schema(
     responseMessage: { type: String, default: '', maxlength: 500 },
     respondedAt: { type: Date },
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Present only while the request is open; a unique sparse index makes
+    // duplicate open requests impossible even under concurrent submissions.
+    activeKey: { type: String, unique: true, sparse: true, select: false },
   },
   { timestamps: true }
 );
+
+bookingSchema.pre('save', function setActiveKey(next) {
+  if (this.status === 'pending' || this.status === 'accepted') {
+    this.activeKey = `${this.userId}:${this.companionId}:${this.date}:${this.time}`;
+  } else {
+    this.activeKey = undefined;
+  }
+  return next();
+});
 
 bookingSchema.index({ userId: 1, companionId: 1, date: 1, time: 1 });
 bookingSchema.index({ companionId: 1, status: 1, date: 1 });

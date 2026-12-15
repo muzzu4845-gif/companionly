@@ -20,7 +20,7 @@ import { useDocumentTitle } from '../hooks/index.js';
 
 export default function Settings() {
   useDocumentTitle('Settings');
-  const { user, isCompanion, logout, refresh, setUser } = useAuth();
+  const { user, isCompanion, logout, setUser } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -29,7 +29,6 @@ export default function Settings() {
   const [privacy, setPrivacy] = useState({
     profileVisible: user.profileVisible !== false,
     acceptingBookings: user.acceptingBookings !== false,
-    showPhone: Boolean(user.showPhone),
   });
   const [savingPrivacy, setSavingPrivacy] = useState(false);
 
@@ -37,7 +36,6 @@ export default function Settings() {
     setPrivacy({
       profileVisible: user.profileVisible !== false,
       acceptingBookings: user.acceptingBookings !== false,
-      showPhone: Boolean(user.showPhone),
     });
   }, [user]);
 
@@ -50,6 +48,9 @@ export default function Settings() {
     setBusy(true);
     try {
       const { data } = await authApi.changePassword(pw.currentPassword, pw.password);
+      // Changing the password rotates the session version and returns a fresh
+      // token; keep this browser signed in with it.
+      if (data.token) localStorage.setItem('companionly_token', data.token);
       toast.success(data.message);
       setPw({ currentPassword: '', password: '', confirm: '' });
     } catch (err) {
@@ -64,7 +65,6 @@ export default function Settings() {
     try {
       const { data } = await profileApi.update(user.id, privacy);
       setUser((u) => ({ ...u, ...data.data }));
-      await refresh();
       toast.success('Privacy settings saved.');
     } catch (err) {
       toast.error(errorMessage(err));
@@ -175,12 +175,6 @@ export default function Settings() {
               />
             </>
           )}
-          <Toggle
-            checked={privacy.showPhone}
-            onChange={(v) => setPrivacy((p) => ({ ...p, showPhone: v }))}
-            label="Share my phone number with confirmed bookings"
-            description="Off by default. Your email address is never shown publicly."
-          />
         </div>
         <div className="mt-5 flex justify-end">
           <button type="button" onClick={savePrivacy} disabled={savingPrivacy} className="btn-primary btn-sm">

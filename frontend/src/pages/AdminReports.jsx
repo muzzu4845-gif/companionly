@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiAlertTriangle, FiCheck, FiFlag, FiSlash, FiX } from 'react-icons/fi';
 import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import Pagination from '../components/Pagination.jsx';
 import { ListSkeleton } from '../components/Skeleton.jsx';
 import { adminApi } from '../services/endpoints.js';
 import { errorMessage } from '../services/api.js';
@@ -21,28 +22,48 @@ export default function AdminReports() {
   const [dialog, setDialog] = useState(null); // { report, status }
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const requestRef = useRef(0);
 
-  const load = (status = tab) => {
+  const load = (status = tab, pageNo = page) => {
+    const req = ++requestRef.current;
     setLoading(true);
     adminApi
-      .reports({ status })
-      .then(({ data }) => setReports(data.data))
-      .catch((err) => toast.error(errorMessage(err)))
-      .finally(() => setLoading(false));
+      .reports({ status, page: pageNo, limit: 20 })
+      .then(({ data }) => {
+        if (req !== requestRef.current) return;
+        setReports(data.data);
+        if (data.pagination) setPagination(data.pagination);
+      })
+      .catch((err) => {
+        if (req === requestRef.current) toast.error(errorMessage(err));
+      })
+      .finally(() => {
+        if (req === requestRef.current) setLoading(false);
+      });
   };
 
   useEffect(() => {
-    load(tab);
+    load(tab, page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, page]);
+
+  /** Keep an updated report in the list only while it still matches the tab. */
+  const applyUpdated = (id, updated) => {
+    setReports((list) => {
+      if (tab && updated.status !== tab) return list.filter((r) => r.id !== id);
+      return list.map((r) => (r.id === id ? { ...r, ...updated } : r));
+    });
+  };
 
   const submitDecision = async () => {
     if (!dialog) return;
     setBusy(true);
     try {
-      await adminApi.updateReport(dialog.report.id, { status: dialog.status, resolutionNote: note });
+      const { data } = await adminApi.updateReport(dialog.report.id, { status: dialog.status, resolutionNote: note });
       toast.success(`Report marked as ${dialog.status}.`);
-      setReports((list) => list.filter((r) => r.id !== dialog.report.id));
+      applyUpdated(dialog.report.id, data.data || { status: dialog.status, resolutionNote: note });
       setDialog(null);
       setNote('');
     } catch (err) {
@@ -59,7 +80,8 @@ export default function AdminReports() {
       await adminApi.updateUser(report.reportedUser.id, { isActive: false });
       toast.success(`${report.reportedUser.name} suspended.`);
       await adminApi.updateReport(report.id, { status: 'resolved', resolutionNote: 'Account suspended.' });
-      setReports((list) => list.filter((r) => r.id !== report.id));
+      applyUpdated(report.id, { status: 'resolved', resolutionNote: 'Account suspended.' });
+      setReports((list) => list.map((r) => (r.id === report.id ? { ...r, reportedUser: { ...r.reportedUser, isActive: false } } : r)));
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -79,7 +101,10 @@ export default function AdminReports() {
           <button
             key={t}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t);
+              setPage(1);
+            }}
             className={`rounded-full px-4 py-2 text-xs font-semibold capitalize transition ${
               tab === t ? 'bg-navy-800 text-white' : 'bg-white text-navy-600 hover:bg-brand-50'
             }`}
@@ -188,6 +213,8 @@ export default function AdminReports() {
           }
         />
       )}
+
+      {!loading && <Pagination page={pagination.page} pages={pagination.pages} onChange={setPage} />}
 
       <Modal
         open={Boolean(dialog)}

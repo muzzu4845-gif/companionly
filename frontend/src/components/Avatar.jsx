@@ -20,8 +20,9 @@ const initialsOf = (name = '') =>
     .toUpperCase() || '?';
 
 export default function Avatar({ src, name, size = 'md', online, ring = false, className = '' }) {
-  const [failed, setFailed] = useState(false);
-  const showImage = src && !failed;
+  // Remember which URL failed rather than a boolean, so changing `src` retries.
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = Boolean(src) && failedSrc !== src;
 
   return (
     <span className={`relative inline-flex shrink-0 ${className}`}>
@@ -34,7 +35,7 @@ export default function Avatar({ src, name, size = 'md', online, ring = false, c
           <img
             src={imageUrl(src)}
             alt={name || 'Profile'}
-            onError={() => setFailed(true)}
+            onError={() => setFailedSrc(src)}
             className="h-full w-full object-cover"
             loading="lazy"
           />

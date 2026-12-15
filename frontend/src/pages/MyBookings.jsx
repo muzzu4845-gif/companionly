@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiCalendar, FiRefreshCw } from 'react-icons/fi';
 import BookingCard from '../components/BookingCard.jsx';
@@ -25,14 +25,22 @@ export default function MyBookings() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const requestRef = useRef(0);
 
   const load = (status = tab) => {
+    const req = ++requestRef.current;
     setLoading(true);
     bookingApi
       .my(status ? { status } : undefined)
-      .then(({ data }) => setBookings(data.data))
-      .catch((err) => toast.error(errorMessage(err)))
-      .finally(() => setLoading(false));
+      .then(({ data }) => {
+        if (req === requestRef.current) setBookings(data.data);
+      })
+      .catch((err) => {
+        if (req === requestRef.current) toast.error(errorMessage(err));
+      })
+      .finally(() => {
+        if (req === requestRef.current) setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -46,7 +54,10 @@ export default function MyBookings() {
     try {
       const { data } = await bookingApi.cancel(booking.id, 'Cancelled by member');
       toast.success(data.message);
-      setBookings((list) => list.map((b) => (b.id === booking.id ? data.data : b)));
+      setBookings((list) => {
+        if (tab && data.data.status !== tab) return list.filter((b) => b.id !== booking.id);
+        return list.map((b) => (b.id === booking.id ? data.data : b));
+      });
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

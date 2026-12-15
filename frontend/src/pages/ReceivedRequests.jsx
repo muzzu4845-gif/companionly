@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiCheck, FiClock, FiRefreshCw, FiX } from 'react-icons/fi';
 import BookingCard from '../components/BookingCard.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -27,14 +27,30 @@ export default function ReceivedRequests() {
   const [busyId, setBusyId] = useState(null);
   const [dialog, setDialog] = useState(null); // { booking, action }
   const [note, setNote] = useState('');
+  const requestRef = useRef(0);
 
   const load = (status = tab) => {
+    const req = ++requestRef.current;
     setLoading(true);
     bookingApi
       .received(status ? { status } : undefined)
-      .then(({ data }) => setBookings(data.data))
-      .catch((err) => toast.error(errorMessage(err)))
-      .finally(() => setLoading(false));
+      .then(({ data }) => {
+        if (req === requestRef.current) setBookings(data.data);
+      })
+      .catch((err) => {
+        if (req === requestRef.current) toast.error(errorMessage(err));
+      })
+      .finally(() => {
+        if (req === requestRef.current) setLoading(false);
+      });
+  };
+
+  const applyUpdated = (updated) => {
+    setBookings((list) => {
+      // Drop the row when it no longer belongs to the active tab.
+      if (tab && updated.status !== tab) return list.filter((b) => b.id !== updated.id);
+      return list.map((b) => (b.id === updated.id ? updated : b));
+    });
   };
 
   useEffect(() => {
@@ -55,7 +71,7 @@ export default function ReceivedRequests() {
       const call = action === 'accept' ? bookingApi.accept : bookingApi.reject;
       const { data } = await call(booking.id, note);
       toast.success(data.message);
-      setBookings((list) => list.map((b) => (b.id === booking.id ? data.data : b)));
+      applyUpdated(data.data);
       setDialog(null);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -69,7 +85,7 @@ export default function ReceivedRequests() {
     try {
       const { data } = await bookingApi.complete(booking.id);
       toast.success('Marked as completed. Thanks for meeting safely!');
-      setBookings((list) => list.map((b) => (b.id === booking.id ? data.data : b)));
+      applyUpdated(data.data);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -83,7 +99,7 @@ export default function ReceivedRequests() {
     try {
       const { data } = await bookingApi.cancel(booking.id, 'Cancelled by companion');
       toast.success(data.message);
-      setBookings((list) => list.map((b) => (b.id === booking.id ? data.data : b)));
+      applyUpdated(data.data);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

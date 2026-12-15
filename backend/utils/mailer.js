@@ -11,8 +11,12 @@ const getTransporter = () => {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
       secure: Number(process.env.SMTP_PORT) === 465,
+      // Never silently downgrade to plaintext and leak SMTP credentials.
+      requireTLS: true,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
+  } else if (process.env.NODE_ENV === 'production') {
+    throw new Error('SMTP is not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS in production.');
   } else {
     // Development fallback: writes the message to stdout instead of sending it.
     transporter = nodemailer.createTransport({ jsonTransport: true });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FiSearch, FiUsers } from 'react-icons/fi';
 import SearchFilters from '../components/SearchFilters.jsx';
@@ -12,6 +12,19 @@ import { useFavorites } from '../hooks/useFavorites.js';
 
 const arr = (params, key) => params.getAll(key).flatMap((v) => v.split(',')).filter(Boolean);
 
+const filtersFromParams = (params) => ({
+  q: params.get('q') || '',
+  city: params.get('city') || '',
+  minAge: params.get('minAge') || '',
+  maxAge: params.get('maxAge') || '',
+  interests: arr(params, 'interest'),
+  languages: arr(params, 'language'),
+  availability: arr(params, 'day'),
+  verified: params.get('verified') === 'true',
+  sort: params.get('sort') || 'newest',
+  page: Number(params.get('page') || 1),
+});
+
 export default function Explore() {
   useDocumentTitle('Explore Companions');
   const [params, setParams] = useSearchParams();
@@ -22,19 +35,12 @@ export default function Explore() {
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  // Last query string written by this component, to tell our own URL updates
+  // apart from external navigation (navbar "Explore" link, back/forward).
+  const lastWrittenQuery = useRef(null);
 
-  const [filters, setFilters] = useState(() => ({
-    q: params.get('q') || '',
-    city: params.get('city') || '',
-    minAge: params.get('minAge') || '',
-    maxAge: params.get('maxAge') || '',
-    interests: arr(params, 'interest'),
-    languages: arr(params, 'language'),
-    availability: arr(params, 'day'),
-    verified: params.get('verified') === 'true',
-    sort: params.get('sort') || 'newest',
-    page: Number(params.get('page') || 1),
-  }));
+  const [filters, setFilters] = useState(() => filtersFromParams(params));
 
   const debouncedQ = useDebounce(filters.q, 400);
   const debouncedFilters = useMemo(
@@ -60,9 +66,23 @@ export default function Explore() {
     filters.interests.forEach((i) => next.append('interest', i));
     filters.languages.forEach((l) => next.append('language', l));
     filters.availability.forEach((d) => next.append('day', d));
+    lastWrittenQuery.current = next.toString();
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedFilters]);
+
+  // Apply external URL changes after mount (e.g. Navbar link to /explore
+  // should clear filters, browser back/forward should restore them).
+  const queryString = params.toString();
+  useEffect(() => {
+    if (lastWrittenQuery.current === null) {
+      lastWrittenQuery.current = queryString;
+      return;
+    }
+    if (queryString === lastWrittenQuery.current) return;
+    lastWrittenQuery.current = queryString;
+    setFilters(filtersFromParams(new URLSearchParams(queryString)));
+  }, [queryString]);
 
   useEffect(() => {
     let alive = true;
@@ -96,7 +116,7 @@ export default function Explore() {
     return () => {
       alive = false;
     };
-  }, [debouncedFilters]);
+  }, [debouncedFilters, retry]);
 
   const reset = () => {
     setFilters({
@@ -149,7 +169,7 @@ export default function Explore() {
             title="We could not load companions"
             description={error}
             action={
-              <button type="button" onClick={() => setFilters((f) => ({ ...f }))} className="btn-primary btn-sm">
+              <button type="button" onClick={() => setRetry((n) => n + 1)} className="btn-primary btn-sm">
                 Try again
               </button>
             }

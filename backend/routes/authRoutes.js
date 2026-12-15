@@ -20,6 +20,12 @@ const router = Router();
 const passwordRule = body('password')
   .isLength({ min: 8, max: 72 })
   .withMessage('Password must be 8-72 characters long')
+  .custom((value) => {
+    if (Buffer.byteLength(String(value), 'utf8') > 72) {
+      throw new Error('Password must be at most 72 bytes when UTF-8 encoded');
+    }
+    return true;
+  })
   .matches(/[a-zA-Z]/)
   .withMessage('Password must include at least one letter')
   .matches(/[0-9]/)

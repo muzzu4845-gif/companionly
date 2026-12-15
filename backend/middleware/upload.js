@@ -34,3 +34,35 @@ export const upload = multer({
   fileFilter,
   limits: { fileSize: maxMb * 1024 * 1024, files: 1 },
 });
+
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const looksLikeImage = (buf) => {
+  if (!buf || buf.length < 12) return false;
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng = buf.subarray(0, 8).equals(PNG_SIG);
+  const isWebp = buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  return isJpeg || isPng || isWebp;
+};
+
+/**
+ * Verifies the uploaded file's magic bytes and removes the temp file when the
+ * content is not a real JPG/PNG/WEBP image (client MIME types are not trusted).
+ */
+export const validateImageContent = async (req, _res, next) => {
+  if (!req.file) return next();
+  try {
+    const handle = await fs.promises.open(req.file.path, 'r');
+    const buf = Buffer.alloc(12);
+    await handle.read(buf, 0, 12, 0);
+    await handle.close();
+    if (!looksLikeImage(buf)) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      return next(new ApiError(400, 'Uploaded file is not a valid JPG, PNG or WEBP image.'));
+    }
+    return next();
+  } catch (err) {
+    await fs.promises.unlink(req.file?.path).catch(() => {});
+    return next(err);
+  }
+};

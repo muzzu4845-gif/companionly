@@ -14,7 +14,7 @@ import {
 } from '../controllers/profileController.js';
 import { protect, optionalAuth, requireVerifiedEmail } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { upload } from '../middleware/upload.js';
+import { upload, validateImageContent } from '../middleware/upload.js';
 import Report from '../models/Report.js';
 
 const router = Router();
@@ -32,7 +32,7 @@ router.put(
   updateProfile
 );
 
-router.post('/upload', protect, upload.single('image'), uploadProfileImage);
+router.post('/upload', protect, upload.single('image'), validateImageContent, uploadProfileImage);
 
 router.post('/:id/block', protect, toggleBlock);
 router.get('/:id/block-status', protect, getBlockStatus);

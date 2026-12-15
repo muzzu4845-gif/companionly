@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiCheck, FiMessageCircle, FiUsers, FiX } from 'react-icons/fi';
 import Avatar from '../components/Avatar.jsx';
@@ -21,18 +21,30 @@ export default function Connections() {
   const [sent, setSent] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+  const requestRef = useRef(0);
 
-  const load = () => {
+  const load = useCallback(() => {
+    const req = ++requestRef.current;
     setLoading(true);
+    setError('');
     Promise.allSettled([connectionApi.received(), connectionApi.sent()])
       .then(([r, s]) => {
+        if (req !== requestRef.current) return;
         if (r.status === 'fulfilled') setReceived(r.value.data.data);
         if (s.status === 'fulfilled') setSent(s.value.data.data);
+        if (r.status === 'rejected' || s.status === 'rejected') {
+          setError('Some connection requests could not be loaded. Please retry.');
+        }
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (req === requestRef.current) setLoading(false);
+      });
+  }, []);
 
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const respond = async (conn, action) => {
     setBusyId(conn.id);
@@ -84,6 +96,17 @@ export default function Connections() {
 
       {loading ? (
         <ListSkeleton rows={3} />
+      ) : error ? (
+        <EmptyState
+          icon={FiUsers}
+          title="Could not load connections"
+          description={error}
+          action={
+            <button type="button" onClick={load} className="btn-primary btn-sm">
+              Try again
+            </button>
+          }
+        />
       ) : list.length ? (
         <div className="space-y-3">
           {list.map((conn) => {

@@ -5,7 +5,7 @@ import Avatar from './Avatar.jsx';
 import { VerifiedBadge } from './Badges.jsx';
 import { imageUrl } from '../services/api.js';
 
-export default function ProfileCard({ profile, favorited, onFavorite, index = 0 }) {
+export default function ProfileCard({ profile, favorited, onFavorite, index = 0, favoriteBusy = false }) {
   return (
     <motion.article
       initial={{ opacity: 0, y: 16 }}
@@ -73,7 +73,8 @@ export default function ProfileCard({ profile, favorited, onFavorite, index = 0 
           <button
             type="button"
             onClick={() => onFavorite?.(profile)}
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition ${
+            disabled={favoriteBusy}
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-60 ${
               favorited
                 ? 'border-accent-300 bg-accent-500/10 text-accent-600'
                 : 'border-navy-800/10 text-navy-500 hover:border-accent-300 hover:text-accent-500'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { profileApi } from '../services/endpoints.js';
 import { errorMessage } from '../services/api.js';
@@ -12,18 +12,25 @@ export const useFavorites = () => {
   const navigate = useNavigate();
   const [ids, setIds] = useState(() => new Set());
   const [loading, setLoading] = useState(false);
+  // True once the user has toggled something locally, so a slower initial
+  // GET cannot overwrite the newer state.
+  const mutated = useRef(false);
+  // Prevent overlapping toggles on the same profile.
+  const inFlight = useRef(new Set());
 
   useEffect(() => {
     let alive = true;
+    mutated.current = false;
     if (!user || user.role !== 'user') {
       setIds(new Set());
+      setLoading(false);
       return undefined;
     }
     setLoading(true);
     profileApi
       .favorites()
       .then(({ data }) => {
-        if (alive) setIds(new Set(data.data.map((p) => p.id)));
+        if (alive && !mutated.current) setIds(new Set(data.data.map((p) => p.id)));
       })
       .catch(() => {})
       .finally(() => alive && setLoading(false));
@@ -39,8 +46,11 @@ export const useFavorites = () => {
         navigate('/login');
         return null;
       }
+      if (!profile?.id || inFlight.current.has(profile.id)) return null;
+      inFlight.current.add(profile.id);
       try {
         const { data } = await profileApi.favorite(profile.id);
+        mutated.current = true;
         setIds((prev) => {
           const next = new Set(prev);
           if (data.favorited) next.add(profile.id);
@@ -52,6 +62,8 @@ export const useFavorites = () => {
       } catch (err) {
         toast.error(errorMessage(err));
         return null;
+      } finally {
+        inFlight.current.delete(profile.id);
       }
     },
     [user, toast, navigate]

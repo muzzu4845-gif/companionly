@@ -70,10 +70,11 @@ export default function BookingModal({ profile, open, onClose, onSuccess }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date" required>
+          <Field label="Date" required htmlFor="booking-date">
             <div className="relative">
               <FiCalendar className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
               <input
+                id="booking-date"
                 type="date"
                 required
                 min={todayISO()}
@@ -83,10 +84,11 @@ export default function BookingModal({ profile, open, onClose, onSuccess }) {
               />
             </div>
           </Field>
-          <Field label="Time" required>
+          <Field label="Time" required htmlFor="booking-time">
             <div className="relative">
               <FiClock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
               <input
+                id="booking-time"
                 type="time"
                 required
                 value={form.time}
@@ -117,10 +119,11 @@ export default function BookingModal({ profile, open, onClose, onSuccess }) {
           </div>
         </Field>
 
-        <Field label="Public meeting place" required hint="A café, restaurant, mall or another public location.">
+        <Field label="Public meeting place" required hint="A café, restaurant, mall or another public location." htmlFor="booking-location">
           <div className="relative">
             <FiMapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
             <input
+              id="booking-location"
               required
               minLength={3}
               maxLength={200}
@@ -132,8 +135,9 @@ export default function BookingModal({ profile, open, onClose, onSuccess }) {
           </div>
         </Field>
 
-        <Field label="Message" hint="Introduce yourself and share the plan.">
+        <Field label="Message" hint="Introduce yourself and share the plan." htmlFor="booking-message">
           <textarea
+            id="booking-message"
             rows={3}
             maxLength={1000}
             value={form.message}

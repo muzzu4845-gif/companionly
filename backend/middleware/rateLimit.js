@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { consumeMessageQuota } from '../utils/messageQuota.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -18,10 +19,14 @@ export const authLimiter = rateLimit({
   message: { success: false, message: 'Too many authentication attempts. Try again in 15 minutes.' },
 });
 
-export const messageLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: isDev ? 300 : 40,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { success: false, message: 'You are sending messages too quickly.' },
-});
+/**
+ * Per-user messaging quota shared with Socket.IO sends so switching
+ * transports cannot bypass the limit.
+ */
+export const messageLimiter = (req, res, next) => {
+  if (!req.user?._id) return next();
+  if (!consumeMessageQuota(req.user._id)) {
+    return res.status(429).json({ success: false, message: 'You are sending messages too quickly.' });
+  }
+  return next();
+};

@@ -15,16 +15,23 @@ export default function Favorites() {
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [removed, setRemoved] = useState(new Set());
+  const [busyId, setBusyId] = useState(null);
 
   useEffect(() => {
+    let alive = true;
     profileApi
       .favorites()
-      .then(({ data }) => setProfiles(data.data))
-      .catch((err) => toast.error(errorMessage(err)))
-      .finally(() => setLoading(false));
+      .then(({ data }) => alive && setProfiles(data.data))
+      .catch((err) => alive && toast.error(errorMessage(err)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
   }, [toast]);
 
   const toggle = async (profile) => {
+    if (busyId) return;
+    setBusyId(profile.id);
     try {
       const { data } = await profileApi.favorite(profile.id);
       toast.success(data.message);
@@ -34,6 +41,8 @@ export default function Favorites() {
       }
     } catch (err) {
       toast.error(errorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -54,7 +63,14 @@ export default function Favorites() {
       ) : profiles.length ? (
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {profiles.map((p, i) => (
-            <ProfileCard key={p.id} profile={p} index={i} favorited={!removed.has(p.id)} onFavorite={toggle} />
+            <ProfileCard
+              key={p.id}
+              profile={p}
+              index={i}
+              favorited={!removed.has(p.id)}
+              onFavorite={toggle}
+              favoriteBusy={busyId === p.id}
+            />
           ))}
         </div>
       ) : (

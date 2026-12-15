@@ -57,6 +57,9 @@ const userSchema = new mongoose.Schema(
     acceptingBookings: { type: Boolean, default: true },
     showPhone: { type: Boolean, default: false },
 
+    // Incremented whenever the password changes so older JWTs stop working.
+    tokenVersion: { type: Number, default: 0 },
+
     blockedUsers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
     isOnline: { type: Boolean, default: false },
     lastSeen: { type: Date, default: Date.now },
@@ -120,7 +123,9 @@ userSchema.methods.toPublic = function toPublic(viewer = null) {
 
   if (isOwner || isAdmin) {
     data.email = this.email;
-    data.phone = this.phone || '';
+    // Only emit phone when the document actually loaded it. Repositories that
+    // select +phone for owner/admin responses must be used for this to appear.
+    if (this.phone !== undefined) data.phone = this.phone;
     data.showPhone = this.showPhone;
     data.isActive = this.isActive;
     data.emailVerified = this.emailVerified;

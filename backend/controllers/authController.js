@@ -7,17 +7,22 @@ import { sendPasswordResetEmail, sendVerificationEmail } from '../utils/mailer.j
 
 const devCodes = () => process.env.SHOW_DEV_CODES === 'true' && process.env.NODE_ENV !== 'production';
 
-const issueVerification = async (user) => {
+const issueVerification = async (user, { strict = false } = {}) => {
   const code = randomCode(6);
-  user.verificationCodeHash = sha256(code);
-  user.verificationCodeExpires = new Date(Date.now() + 30 * 60 * 1000);
-  await user.save({ validateBeforeSave: false });
+  // Deliver first, then commit the code. If delivery fails the previously
+  // issued (still usable) code is preserved instead of being replaced by an
+  // undelivered one.
   try {
     await sendVerificationEmail(user, code);
   } catch (err) {
     console.error('[mail] failed to send verification email:', err.message);
+    if (strict) throw new ApiError(502, 'The verification email could not be sent. Please try again.');
+    return { code, delivered: false };
   }
-  return code;
+  user.verificationCodeHash = sha256(code);
+  user.verificationCodeExpires = new Date(Date.now() + 30 * 60 * 1000);
+  await user.save({ validateBeforeSave: false });
+  return { code, delivered: true };
 };
 
 // POST /api/auth/register
@@ -67,21 +72,24 @@ export const register = asyncHandler(async (req, res) => {
     verificationStatus: normalizedRole === 'companion' ? 'pending' : 'unverified',
   });
 
-  const devCode = await issueVerification(user);
+  const verification = await issueVerification(user);
 
   res.status(201).json({
     success: true,
-    message: 'Account created. Check your email for the verification code.',
+    message: verification.delivered
+      ? 'Account created. Check your email for the verification code.'
+      : 'Account created, but we could not deliver the verification email. Use "Resend code" shortly.',
+    verificationSent: verification.delivered,
     token: signToken(user),
     user: user.toPublic(user),
-    ...(devCodes() ? { devCode } : {}),
+    ...(devCodes() ? { devCode: verification.code } : {}),
   });
 });
 
 // POST /api/auth/login
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password');
+  const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password +phone');
 
   if (!user || !(await user.comparePassword(password))) {
     throw new ApiError(401, 'Incorrect email or password.');
@@ -124,7 +132,9 @@ export const logout = asyncHandler(async (req, res) => {
 // POST /api/auth/verify-email
 export const verifyEmail = asyncHandler(async (req, res) => {
   const { code } = req.body;
-  const user = await User.findById(req.user._id).select('+verificationCodeHash +verificationCodeExpires');
+  const user = await User.findById(req.user._id).select(
+    '+verificationCodeHash +verificationCodeExpires +phone'
+  );
   if (user.emailVerified) {
     return res.json({ success: true, message: 'Email already verified.', user: user.toPublic(user) });
   }
@@ -155,11 +165,11 @@ export const resendVerification = asyncHandler(async (req, res) => {
   if (req.user.emailVerified) {
     return res.json({ success: true, message: 'Email already verified.' });
   }
-  const devCode = await issueVerification(req.user);
+  const verification = await issueVerification(req.user, { strict: true });
   res.json({
     success: true,
     message: 'A new verification code has been sent.',
-    ...(devCodes() ? { devCode } : {}),
+    ...(devCodes() ? { devCode: verification.code } : {}),
   });
 });
 
@@ -169,22 +179,27 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: String(email).toLowerCase() });
   const generic = {
     success: true,
-    message: 'If an account exists for that email, a reset link has been sent.',
+    message:
+      'If an account exists for that email, reset instructions have been sent. If nothing arrives, please try again shortly.',
   };
 
   if (!user || !user.isActive) return res.json(generic);
 
   const token = randomToken();
-  user.resetPasswordHash = sha256(token);
-  user.resetPasswordExpires = new Date(Date.now() + 30 * 60 * 1000);
-  await user.save({ validateBeforeSave: false });
-
   const link = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password?token=${token}`;
+
+  // Send before storing the replacement credential. A failed delivery must
+  // not invalidate a reset link the user may still have in their inbox.
   try {
     await sendPasswordResetEmail(user, link);
   } catch (err) {
     console.error('[mail] failed to send reset email:', err.message);
+    return res.json(generic);
   }
+
+  user.resetPasswordHash = sha256(token);
+  user.resetPasswordExpires = new Date(Date.now() + 30 * 60 * 1000);
+  await user.save({ validateBeforeSave: false });
 
   return res.json({ ...generic, ...(devCodes() ? { devToken: token, devLink: link } : {}) });
 });
@@ -202,6 +217,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.password = password;
   user.resetPasswordHash = undefined;
   user.resetPasswordExpires = undefined;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
   await user.save();
 
   res.json({ success: true, message: 'Password updated. You can now log in.' });
@@ -215,6 +231,9 @@ export const changePassword = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Your current password is not correct.');
   }
   user.password = password;
-  await user.save();
-  res.json({ success: true, message: 'Password changed successfully.' });
+  // Revoke every previously issued token, then keep this browser signed in
+  // by handing it a freshly signed token.
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save({ validateBeforeSave: false });
+  res.json({ success: true, message: 'Password changed successfully.', token: signToken(user) });
 });

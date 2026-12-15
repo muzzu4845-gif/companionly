@@ -24,6 +24,9 @@ export const protect = asyncHandler(async (req, _res, next) => {
   const user = await User.findById(payload.id).select('+phone');
   if (!user) throw new ApiError(401, 'Account no longer exists.');
   if (!user.isActive) throw new ApiError(403, 'This account has been suspended. Contact support.');
+  if (Number(payload.tv || 0) !== Number(user.tokenVersion || 0)) {
+    throw new ApiError(401, 'Session expired. Please log in again.');
+  }
 
   req.user = user;
   next();
@@ -36,7 +39,13 @@ export const optionalAuth = asyncHandler(async (req, _res, next) => {
   try {
     const payload = verifyToken(token);
     const user = await User.findById(payload.id);
-    if (user && user.isActive) req.user = user;
+    if (
+      user &&
+      user.isActive &&
+      Number(payload.tv || 0) === Number(user.tokenVersion || 0)
+    ) {
+      req.user = user;
+    }
   } catch {
     /* ignore invalid token for optional routes */
   }

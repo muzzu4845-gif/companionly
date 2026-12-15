@@ -4,6 +4,7 @@ import Report from '../models/Report.js';
 import Message from '../models/Message.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/ApiError.js';
+import { disconnectUser } from '../utils/socket.js';
 
 const startOfMonthsAgo = (n) => {
   const d = new Date();
@@ -176,6 +177,13 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   }
 
   await user.save({ validateBeforeSave: false });
+
+  if (isActive === false) {
+    // Existing sockets would otherwise keep relaying presence, typing and
+    // receipts until they happened to reconnect.
+    disconnectUser(req.app.get('io'), user._id, 'Account suspended');
+  }
+
   res.json({
     success: true,
     message: 'Account updated.',
@@ -185,15 +193,22 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
 
 /** GET /api/admin/reports */
 export const listReports = asyncHandler(async (req, res) => {
-  const { status } = req.query;
+  const { status, page = 1, limit = 20 } = req.query;
   const filter = {};
   if (status) filter.status = status;
 
-  const reports = await Report.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(200)
-    .populate('reporterId', 'name email profileImage role')
-    .populate('reportedUserId', 'name email profileImage role isActive');
+  const perPage = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const current = Math.max(Number(page) || 1, 1);
+
+  const [reports, total] = await Promise.all([
+    Report.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((current - 1) * perPage)
+      .limit(perPage)
+      .populate('reporterId', 'name email profileImage role')
+      .populate('reportedUserId', 'name email profileImage role isActive'),
+    Report.countDocuments(filter),
+  ]);
 
   res.json({
     success: true,
@@ -217,6 +232,7 @@ export const listReports = asyncHandler(async (req, res) => {
         isActive: r.reportedUserId.isActive,
       },
     })),
+    pagination: { page: current, limit: perPage, total, pages: Math.max(Math.ceil(total / perPage), 1) },
   });
 });
 
@@ -239,14 +255,22 @@ export const updateReport = asyncHandler(async (req, res) => {
 
 /** GET /api/admin/bookings */
 export const listBookings = asyncHandler(async (req, res) => {
-  const { status } = req.query;
+  const { status, page = 1, limit = 20 } = req.query;
   const filter = {};
   if (status) filter.status = status;
-  const bookings = await Booking.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(200)
-    .populate('userId', 'name email profileImage')
-    .populate('companionId', 'name email profileImage');
+
+  const perPage = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const current = Math.max(Number(page) || 1, 1);
+
+  const [bookings, total] = await Promise.all([
+    Booking.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((current - 1) * perPage)
+      .limit(perPage)
+      .populate('userId', 'name email profileImage')
+      .populate('companionId', 'name email profileImage'),
+    Booking.countDocuments(filter),
+  ]);
 
   res.json({
     success: true,
@@ -261,5 +285,6 @@ export const listBookings = asyncHandler(async (req, res) => {
       user: b.userId && { id: b.userId._id, name: b.userId.name, email: b.userId.email },
       companion: b.companionId && { id: b.companionId._id, name: b.companionId.name, email: b.companionId.email },
     })),
+    pagination: { page: current, limit: perPage, total, pages: Math.max(Math.ceil(total / perPage), 1) },
   });
 });

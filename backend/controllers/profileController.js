@@ -1,3 +1,4 @@
+import fs from 'fs';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Favorite from '../models/Favorite.js';
@@ -6,6 +7,8 @@ import Connection from '../models/Connection.js';
 import { ACTIVITIES } from '../models/Booking.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/ApiError.js';
+
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const sanitizeList = (value, max = 15) => {
   if (!value) return [];
@@ -51,15 +54,23 @@ export const listProfiles = asyncHandler(async (req, res) => {
     isActive: true,
   };
 
-  if (req.user) filter._id = { $ne: req.user._id };
+  if (req.user) {
+    filter._id = { $ne: req.user._id };
+    // Hide companions who blocked the viewer, and anyone the viewer blocked.
+    filter.blockedUsers = { $nin: [req.user._id] };
+    const blockedByViewer = (req.user.blockedUsers || []).map(String);
+    if (blockedByViewer.length) filter._id.$nin = blockedByViewer;
+  }
   if (String(verified) === 'true') filter.isVerified = true;
-  if (city) filter['location.city'] = new RegExp(`^${String(city).trim()}`, 'i');
+  if (city) filter['location.city'] = new RegExp(`^${escapeRegex(String(city).trim())}`, 'i');
 
   const interestList = sanitizeList(interests);
-  if (interestList.length) filter.interests = { $in: interestList.map((i) => new RegExp(i, 'i')) };
+  if (interestList.length) filter.interests = { $in: interestList.map((i) => new RegExp(escapeRegex(i), 'i')) };
 
   const languageList = sanitizeList(languages);
-  if (languageList.length) filter.languages = { $in: languageList.map((l) => new RegExp(l, 'i')) };
+  if (languageList.length) {
+    filter.languages = { $in: languageList.map((l) => new RegExp(escapeRegex(l), 'i')) };
+  }
 
   const dayList = sanitizeList(availability);
   if (dayList.length) filter.availability = { $in: dayList };
@@ -68,7 +79,7 @@ export const listProfiles = asyncHandler(async (req, res) => {
   if (dobRange) filter.dateOfBirth = dobRange;
 
   if (q) {
-    const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const rx = new RegExp(escapeRegex(String(q).trim()), 'i');
     filter.$or = [{ name: rx }, { bio: rx }, { 'location.city': rx }, { interests: rx }];
   }
 
@@ -123,7 +134,8 @@ export const getMeta = asyncHandler(async (_req, res) => {
 
 /** GET /api/profiles/:id */
 export const getProfile = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  // +phone is only ever serialised for the owner/admin by toPublic().
+  const user = await User.findById(req.params.id).select('+phone');
   if (!user) throw new ApiError(404, 'Profile not found.');
 
   const viewer = req.user;
@@ -192,8 +204,16 @@ export const updateProfile = asyncHandler(async (req, res) => {
   if (bio !== undefined) user.bio = String(bio).slice(0, 1200);
   if (location) {
     user.location = {
-      city: String(location.city || user.location?.city || '').slice(0, 60),
-      country: String(location.country || user.location?.country || '').slice(0, 60),
+      // Only fall back to the stored value when the field is absent; explicit
+      // empty strings clear the value as the user intended.
+      city:
+        location.city === undefined
+          ? user.location?.city || ''
+          : String(location.city).slice(0, 60),
+      country:
+        location.country === undefined
+          ? user.location?.country || ''
+          : String(location.country).slice(0, 60),
     };
   }
   if (interests !== undefined) user.interests = sanitizeList(interests);
@@ -216,14 +236,23 @@ export const uploadProfileImage = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'Please choose an image to upload.');
   const url = `/uploads/${req.file.filename}`;
   const target = req.body?.field === 'photo' ? 'photos' : 'profileImage';
+  const cleanup = () => fs.promises.unlink(req.file.path).catch(() => {});
 
-  if (target === 'photos') {
-    if (req.user.photos.length >= 8) throw new ApiError(400, 'You can upload up to 8 photos.');
-    req.user.photos.push(url);
-  } else {
-    req.user.profileImage = url;
+  if (target === 'photos' && req.user.photos.length >= 8) {
+    await cleanup();
+    throw new ApiError(400, 'You can upload up to 8 photos.');
   }
-  await req.user.save();
+
+  if (target === 'photos') req.user.photos.push(url);
+  else req.user.profileImage = url;
+
+  try {
+    await req.user.save();
+  } catch (err) {
+    // Never leave an orphan file behind when persistence fails.
+    await cleanup();
+    throw err;
+  }
   res.status(201).json({ success: true, message: 'Image uploaded.', url, user: req.user.toPublic(req.user) });
 });
 
@@ -272,7 +301,13 @@ export const reportProfile = asyncHandler(async (req, res) => {
 /** POST /api/favorites/:id  (toggle) */
 export const toggleFavorite = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(400, 'Invalid profile id.');
-  const companion = await User.findOne({ _id: req.params.id, role: 'companion' });
+  const companion = await User.findOne({
+    _id: req.params.id,
+    role: 'companion',
+    isActive: true,
+    profileVisible: true,
+    blockedUsers: { $nin: [req.user._id] },
+  });
   if (!companion) throw new ApiError(404, 'Companion not found.');
 
   const existing = await Favorite.findOne({ userId: req.user._id, companionId: companion._id });
@@ -290,10 +325,20 @@ export const listFavorites = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .populate('companionId');
 
+  const blockedByViewer = new Set((req.user.blockedUsers || []).map(String));
+  const viewerId = String(req.user._id);
+
   res.json({
     success: true,
     data: favorites
-      .filter((f) => f.companionId)
+      .filter((f) => {
+        const companion = f.companionId;
+        if (!companion) return false;
+        // Favourites must honour the same visibility rules as the public list.
+        if (companion.role !== 'companion' || !companion.isActive || !companion.profileVisible) return false;
+        if (blockedByViewer.has(String(companion._id))) return false;
+        return !(companion.blockedUsers || []).some((id) => String(id) === viewerId);
+      })
       .map((f) => ({ ...f.companionId.toPublic(req.user), favoriteId: f._id })),
   });
 });

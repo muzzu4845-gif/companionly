@@ -56,7 +56,15 @@ const main = async () => {
   check('protected route blocks anonymous', noAuth.status === 401);
 
   const list = await api('/profiles?city=Mumbai&verified=true');
-  check('profile search filters', list.status === 200 && list.json.data.every((p) => p.role === 'companion'));
+  check(
+    'profile search filters',
+    list.status === 200 &&
+      list.json.data.length > 0 &&
+      list.json.data.every(
+        (p) => p.role === 'companion' && p.location?.city === 'Mumbai' && p.isVerified === true
+      ),
+    JSON.stringify(list.json.pagination || {})
+  );
 
   const priyaId = companion.json.user.id;
   const profile = await api(`/profiles/${priyaId}`, { token: memberToken });
