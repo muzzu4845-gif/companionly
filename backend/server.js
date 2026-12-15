@@ -45,6 +45,7 @@ const renderSeoHtml = (html, meta) => {
   let output = html.replace(/<title[^>]*>[\s\S]*?<\/title>/, `<title>${escapeHtml(meta.title)}</title>`);
   const attrs = [
     ['seo-description', 'content', meta.description],
+    ['seo-robots', 'content', meta.noindex ? 'noindex, nofollow' : 'index, follow'],
     ['seo-og-title', 'content', meta.title],
     ['seo-og-description', 'content', meta.description],
     ['seo-og-url', 'content', meta.canonical],
@@ -105,15 +106,15 @@ const SEO_PAGES = [
   { path: '/login', priority: '0.4', changefreq: 'yearly' },
 ];
 
-app.get('/robots.txt', (_req, res) => {
-  const origin = CLIENT_URL.replace(/\/+$/, '');
+app.get('/robots.txt', (req, res) => {
+  const origin = siteOrigin(req);
   res.type('text/plain').send(
     `User-agent: *\nAllow: /\n\n# Private application areas\nDisallow: /dashboard\nDisallow: /admin\nDisallow: /verify-email\nDisallow: /reset-password\nDisallow: /forgot-password\n\nSitemap: ${origin}/sitemap.xml\n`
   );
 });
 
-app.get('/sitemap.xml', (_req, res) => {
-  const origin = CLIENT_URL.replace(/\/+$/, '');
+app.get('/sitemap.xml', (req, res) => {
+  const origin = siteOrigin(req);
   const today = new Date().toISOString().slice(0, 10);
   const urls = SEO_PAGES.map(
     (page) => `  <url>\n    <loc>${origin}${page.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n  </url>`
@@ -125,8 +126,44 @@ app.get('/sitemap.xml', (_req, res) => {
 
 // In production the built frontend can be served by the API server.
 const clientDist = path.resolve(__dirname, '..', 'frontend', 'dist');
+
+const DEFAULT_TITLE = 'Companionly — Find Your Perfect Companion';
+const DEFAULT_DESCRIPTION =
+  'Companionly is a verified 18+ social companionship platform. Find companions in Mumbai, Bengaluru, Delhi and more for coffee, dinner, movies, events and city outings.';
+
+const PUBLIC_META = {
+  '/': { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  '/explore': {
+    title: 'Explore Companions · Companionly',
+    description:
+      'Browse verified 18+ companions by city, age, interests, languages and availability. Compare profiles, save favourites and send a consent-based meetup request.',
+  },
+  '/register': {
+    title: 'Create account · Companionly',
+    description:
+      'Create your free 18+ Companionly account as a member or companion. Verify your email, set your interests and start planning safe public meetups.',
+  },
+  '/login': {
+    title: 'Log in · Companionly',
+    description: 'Log in to Companionly to manage your meetup requests, chats and saved companions.',
+  },
+  '/forgot-password': {
+    title: 'Forgot password · Companionly',
+    description: 'Request a password reset link for your Companionly account.',
+    noindex: true,
+  },
+};
+
+/** Public origin of the current request, so custom domains need no extra config. */
+const siteOrigin = (req) =>
+  (CLIENT_URL === 'http://localhost:5173' || !CLIENT_URL
+    ? `${req.protocol}://${req.get('host')}`
+    : CLIENT_URL
+  ).replace(/\/+$/, '');
+
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist));
+  // index:false so every HTML route passes through the metadata renderer below.
+  app.use(express.static(clientDist, { index: false }));
 
   // Server-rendered metadata for public companion profiles (link previews and
   // crawlers that do not execute JavaScript receive unique tags).
@@ -141,7 +178,7 @@ if (fs.existsSync(clientDist)) {
 
       if (!profile) return next();
 
-      const origin = CLIENT_URL.replace(/\/+$/, '');
+      const origin = siteOrigin(req);
       const city = profile.location?.city;
       const image = /^https?:\/\//i.test(profile.profileImage || '')
         ? profile.profileImage
@@ -184,7 +221,23 @@ if (fs.existsSync(clientDist)) {
     }
   });
 
-  app.get(/^\/(?!api|uploads).*/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  app.get(/^\/(?!api|uploads).*/, (req, res) => {
+    const origin = siteOrigin(req);
+    const pathname = req.path.replace(/\/+$/, '') || '/';
+    const preset = PUBLIC_META[pathname];
+    const html = fs.readFileSync(path.join(clientDist, 'index.html'), 'utf8');
+    res.type('html').send(
+      renderSeoHtml(html, {
+        title: preset?.title || DEFAULT_TITLE,
+        description: preset?.description || DEFAULT_DESCRIPTION,
+        canonical: `${origin}${pathname === '/' ? '/' : pathname}`,
+        image: `${origin}/og-cover.png`,
+        // Only the four public pages should be indexed; private app routes and
+        // unknown URLs stay out of search results.
+        noindex: !preset || preset.noindex === true,
+      })
+    );
+  });
 }
 
 app.use(notFound);
