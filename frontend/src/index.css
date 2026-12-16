@@ -10,7 +10,7 @@
   }
 
   body {
-    @apply overflow-x-hidden bg-[#fbf7f1] font-sans text-ink antialiased;
+    @apply overflow-x-hidden bg-white font-sans text-ink antialiased;
   }
 
   #root {
@@ -127,7 +127,7 @@
   }
 
   .section-title {
-    @apply font-display text-3xl font-semibold leading-[1.08] tracking-tight text-navy-800 sm:text-4xl lg:text-[2.75rem];
+    @apply font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-navy-800 sm:text-4xl lg:text-[2.75rem];
   }
 
   .link {

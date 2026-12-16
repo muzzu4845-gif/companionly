@@ -15,9 +15,13 @@ export default function AppTabBar() {
   const likesTo = user ? (isCompanion ? '/dashboard/received' : '/dashboard/connections') : '/register';
   const meTo = user ? (isAdmin ? '/admin' : '/dashboard') : '/login';
 
-  const tabs = [
-    { label: 'Home', to: '/', icon: FiHome, active: pathname === '/' },
-    { label: 'Discover', to: '/explore', icon: FiCompass, active: pathname.startsWith('/explore') || pathname.startsWith('/profiles') },
+  const activityTabs = [
+    {
+      label: 'Discover',
+      to: '/explore',
+      icon: FiCompass,
+      active: pathname.startsWith('/explore') || pathname.startsWith('/profiles'),
+    },
     {
       label: 'Likes',
       to: likesTo,
@@ -32,7 +36,7 @@ export default function AppTabBar() {
       badge: unread,
     },
     {
-      label: 'Me',
+      label: 'Profile',
       to: meTo,
       icon: FiUser,
       active:
@@ -44,6 +48,14 @@ export default function AppTabBar() {
         pathname.startsWith('/admin'),
     },
   ];
+
+  const tabs = user
+    ? activityTabs
+    : [
+        { label: 'Home', to: '/', icon: FiHome, active: pathname === '/' },
+        ...activityTabs.slice(0, 3),
+        { ...activityTabs[3], label: 'Me' },
+      ];
 
   return (
     <nav
