@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -46,7 +46,7 @@ export default function ProfileDetail() {
 
   const city = profile?.location?.city;
   const pageTitle = profile
-    ? `${profile.name}${city ? ` — Companion in ${city}` : ' — Companion'}`
+    ? `${profile.name}${city ? ` - Companion in ${city}` : ' - Companion'}`
     : 'Companion profile';
   const pageDescription = profile
     ? `${profile.name}${city ? ` is a companion in ${city}` : ' is a companion'} on Companionly. ${
@@ -119,51 +119,51 @@ export default function ProfileDetail() {
       setFavorited(data.favorited);
       toast.success(data.message);
     } catch (err) {
-      toast.error(errorMessage(err));
+      toast.error(errorMessage(err, 'Could not update favorites.'));
     }
   };
 
-  const onBlock = async () => {
-    if (requireLogin()) return;
-    if (!window.confirm('Block this member? They will not be able to contact you.')) return;
-    try {
-      const { data } = await profileApi.block(id);
-      toast.success(data.message);
-      if (data.blocked) navigate('/explore');
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
-  };
-
-  const sendConnection = async (e) => {
+  const onConnect = async (e) => {
     e.preventDefault();
+    if (requireLogin()) return;
     setBusy(true);
     try {
-      const { data } = await connectionApi.send(id, connectMessage);
-      toast.success(data.message);
-      setProfile((p) => ({ ...p, connectionStatus: 'pending' }));
+      const { data } = await connectionApi.request({ companionId: profile.id, message: connectMessage });
+      setProfile((p) => ({ ...p, connectionStatus: data.data.status }));
       setConnectOpen(false);
       setConnectMessage('');
+      toast.success(data.message);
     } catch (err) {
-      toast.error(errorMessage(err));
+      toast.error(errorMessage(err, 'Could not send connection request.'));
     } finally {
       setBusy(false);
     }
   };
 
+  const onBlock = async () => {
+    if (!window.confirm(`Block ${profile.name}? They will not be able to contact you.`)) return;
+    try {
+      await profileApi.block(profile.id);
+      toast.success('User blocked.');
+      navigate('/explore');
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not block this user.'));
+    }
+  };
+
   if (loading) {
     return (
-      <div className="container-page py-10">
-        <JsonLd id="profile" data={null} />
-        <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-          <div className="skeleton aspect-[4/5] w-full rounded-4xl" />
-          <div className="space-y-4">
-            <SkeletonLine className="h-10 w-2/3" />
-            <SkeletonLine className="h-4 w-1/2" />
-            <SkeletonLine className="h-24 w-full" />
-            <SkeletonLine className="h-12 w-40 rounded-full" />
-            <ProfileCardSkeleton />
+      <div className="container-page py-8 sm:py-10">
+        <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
+          <div className="card overflow-hidden">
+            <div className="skeleton aspect-[4/5] w-full rounded-none" />
+            <div className="space-y-3 p-6">
+              <SkeletonLine className="h-6 w-2/3" />
+              <SkeletonLine className="h-4 w-1/3" />
+              <SkeletonLine className="h-10 w-full" />
+            </div>
           </div>
+          <ProfileCardSkeleton />
         </div>
       </div>
     );
@@ -171,8 +171,7 @@ export default function ProfileDetail() {
 
   if (error || !profile) {
     return (
-      <div className="container-page py-20">
-        <JsonLd id="profile" data={null} />
+      <div className="container-page py-12 sm:py-16">
         <EmptyState
           icon={FiAlertCircle}
           title="Profile unavailable"
@@ -187,288 +186,275 @@ export default function ProfileDetail() {
     );
   }
 
-  const isCompanion = profile.role === 'companion';
-  const connected = profile.connectionStatus === 'accepted';
+  const isOwner = user && String(user.id) === String(profile.id);
+  const canInteract = user && !isOwner && user.role !== 'admin';
+  const verified = profile.isVerified || profile.verificationStatus === 'verified';
+  const gallery = [profile.profileImage, ...(profile.photos || [])].filter(Boolean);
 
   return (
-    <div className="container-page py-8 lg:py-12">
-      {profileJsonLd && <JsonLd id="profile" data={profileJsonLd} />}
-      <nav className="mb-5 text-xs text-navy-500">
-        <Link to="/explore" className="hover:text-brand-600">
-          Explore
-        </Link>
-        <span className="mx-2">/</span>
-        <span className="font-medium text-navy-700">{profile.name}</span>
-      </nav>
-
-      <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-        {/* Photo card */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="card overflow-hidden"
-          >
-            <div className="relative aspect-[4/5] bg-brand-100">
+    <div className="container-page py-8 sm:py-10 lg:py-14">
+      {profileJsonLd && <JsonLd id={`profile-${profile.id}`} data={profileJsonLd} />}
+      <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-28">
+          <div className="card overflow-hidden">
+            <div className="relative aspect-[4/4.8] bg-brand-100 sm:aspect-[4/5]">
               {profile.profileImage ? (
-                <img src={imageUrl(profile.profileImage)} alt={profile.name} className="h-full w-full object-cover" />
+                <img
+                  src={imageUrl(profile.profileImage)}
+                  alt={profile.name}
+                  className="h-full w-full object-cover"
+                  loading="eager"
+                  decoding="async"
+                />
               ) : (
-                <div className="grid h-full place-items-center bg-brand-gradient font-display text-6xl font-bold text-white">
-                  {profile.name.slice(0, 2)}
+                <div className="grid h-full place-items-center bg-brand-gradient font-display text-5xl font-extrabold text-white">
+                  {profile.name.slice(0, 2).toUpperCase()}
                 </div>
               )}
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-navy-900/80 to-transparent" />
-              <div className="absolute left-4 top-4 flex flex-col gap-2">
-                <VerifiedBadge verified={profile.isVerified} status={profile.verificationStatus} />
-                {profile.isOnline && (
-                  <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online now
-                  </span>
-                )}
+              <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-navy-900/80 to-transparent" />
+              <div className="absolute left-4 top-4">
+                <VerifiedBadge verified={verified} status={profile.verificationStatus} />
               </div>
-              <div className="absolute inset-x-0 bottom-0 p-5">
-                <h1 className="font-display text-2xl font-extrabold text-white">
-                  {profile.name}
-                  {profile.age ? <span className="font-medium text-white/80">, {profile.age}</span> : null}
-                </h1>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white/85">
-                  <FiMapPin className="h-4 w-4" /> {profile.location?.city || 'City not set'}
-                  {profile.location?.country ? `, ${profile.location.country}` : ''}
-                </p>
-              </div>
+              {profile.isOnline && (
+                <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-soft">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" /> Online
+                </span>
+              )}
             </div>
 
-            <div className="space-y-2 p-5">
-              {profile.isOwner && (
-                <Link to="/dashboard/profile" className="btn-primary w-full">
-                  <FiShield className="h-4 w-4" /> Edit my profile
-                </Link>
-              )}
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="font-display text-2xl font-extrabold text-navy-800 sm:text-3xl">
+                    {profile.name}
+                    {profile.age ? <span className="text-navy-500">, {profile.age}</span> : null}
+                  </h1>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-navy-500">
+                    <FiMapPin className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {profile.location?.city || 'City not shared'}
+                      {profile.location?.country ? `, ${profile.location.country}` : ''}
+                    </span>
+                  </p>
+                </div>
+                {canInteract && (
+                  <button
+                    type="button"
+                    onClick={onFavorite}
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border transition ${
+                      favorited
+                        ? 'border-accent-300 bg-accent-500/10 text-accent-600'
+                        : 'border-navy-800/10 text-navy-500 hover:border-accent-300 hover:text-accent-500'
+                    }`}
+                    aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
+                    aria-pressed={favorited}
+                  >
+                    <FiHeart className={`h-5 w-5 ${favorited ? 'fill-current' : ''}`} />
+                  </button>
+                )}
+              </div>
 
-              {!profile.isOwner && isCompanion && (
-                <>
+              {!isOwner && (
+                <div className="mt-6 grid gap-2">
                   <button
                     type="button"
                     onClick={() => (requireLogin() ? null : setBookingOpen(true))}
                     disabled={!profile.acceptingBookings}
-                    className="btn-primary w-full"
+                    className="btn-primary w-full justify-center"
                   >
-                    <FiSend className="h-4 w-4" />
-                    {profile.acceptingBookings ? 'Send meetup request' : 'Not accepting requests'}
+                    <FiCalendar className="h-4 w-4" />
+                    {profile.acceptingBookings ? 'Request a meetup' : 'Not accepting requests'}
                   </button>
-
-                  {connected ? (
-                    <Link to={`/dashboard/messages/${profile.id}`} className="btn-secondary w-full">
-                      <FiMessageCircle className="h-4 w-4" /> Message
-                    </Link>
-                  ) : (
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => (requireLogin() ? null : setConnectOpen(true))}
-                      disabled={profile.connectionStatus === 'pending'}
-                      className="btn-outline w-full"
+                      disabled={profile.connectionStatus === 'pending' || profile.connectionStatus === 'accepted'}
+                      className="btn-outline w-full justify-center"
                     >
-                      <FiCheckCircle className="h-4 w-4" />
-                      {profile.connectionStatus === 'pending' ? 'Connection pending' : 'Send connection request'}
+                      <FiSend className="h-4 w-4" />
+                      {profile.connectionStatus === 'accepted'
+                        ? 'Connected'
+                        : profile.connectionStatus === 'pending'
+                          ? 'Pending'
+                          : 'Connect'}
                     </button>
-                  )}
-                </>
+                    <Link
+                      to={user ? `/dashboard/messages?with=${profile.id}` : '/login'}
+                      state={user ? undefined : { from: `/profiles/${id}` }}
+                      className="btn-secondary w-full justify-center"
+                    >
+                      <FiMessageCircle className="h-4 w-4" /> Message
+                    </Link>
+                  </div>
+                  <p className="mt-1 text-center text-[11px] leading-relaxed text-navy-400">
+                    Social meetups only · always public · consent required.
+                  </p>
+                </div>
               )}
 
-              {!profile.isOwner && (
-                <>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={onFavorite} className={`btn-outline flex-1 ${favorited ? 'border-accent-300 text-accent-600' : ''}`}>
-                      <FiHeart className={`h-4 w-4 ${favorited ? 'fill-accent-500 text-accent-500' : ''}`} />
-                      {favorited ? 'Saved' : 'Save'}
-                    </button>
-                    <button type="button" onClick={onBlock} className="btn-outline flex-1">
-                      <FiSlash className="h-4 w-4" /> Block
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => (requireLogin() ? null : setReportOpen(true))}
-                    className="btn-ghost w-full text-xs text-rose-600 hover:bg-rose-50"
-                  >
-                    <FiAlertCircle className="h-4 w-4" /> Report this profile
-                  </button>
-                </>
+              {isOwner && (
+                <Link to="/dashboard/profile" className="btn-primary mt-6 w-full justify-center">
+                  Edit your profile
+                </Link>
               )}
             </div>
-          </motion.div>
-
-          <div className="mt-4 rounded-3xl bg-navy-gradient p-5 text-white">
-            <FiShield className="h-5 w-5 text-accent-400" />
-            <p className="mt-2 text-sm font-bold">Meet in public</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">
-              Companionly is for non-sexual social meetups in public places. Never send money or share your home
-              address. Report anything that feels wrong.
-            </p>
           </div>
+
+          {canInteract && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setReportOpen(true)} className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50">
+                <FiAlertCircle className="h-4 w-4" /> Report
+              </button>
+              <button type="button" onClick={onBlock} className="btn-ghost btn-sm text-navy-500">
+                <FiSlash className="h-4 w-4" /> Block
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Details */}
-        <div className="space-y-6">
-          <div className="card p-6">
-            <h2 className="font-display text-xl font-bold text-navy-800">
-              About {profile.name.split(' ')[0]}
-            </h2>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-navy-600">
-              {profile.bio || 'This member has not written a bio yet.'}
+        <div className="min-w-0 space-y-5 sm:space-y-6">
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-5 sm:p-6">
+            <h2 className="font-display text-lg font-bold text-navy-800">About {profile.name.split(' ')[0]}</h2>
+            <p className="mt-3 whitespace-pre-line text-sm leading-7 text-navy-600">
+              {profile.bio || 'This member has not added a bio yet.'}
             </p>
+          </motion.section>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl bg-mist p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-navy-500">Languages</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {(profile.languages || []).length ? (
-                    profile.languages.map((l) => (
-                      <span key={l} className="chip">
-                        {l}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-sm text-navy-400">Not specified</span>
-                  )}
+          <section className="card p-5 sm:p-6">
+            <h2 className="font-display text-lg font-bold text-navy-800">Interests & languages</h2>
+            <div className="mt-4 space-y-4">
+              <div>
+                <p className="label">Interests</p>
+                <div className="flex flex-wrap gap-2">
+                  {(profile.interests?.length ? profile.interests : ['No interests added']).map((i) => (
+                    <span key={i} className="chip">
+                      {i}
+                    </span>
+                  ))}
                 </div>
               </div>
-              <div className="rounded-2xl bg-mist p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-navy-500">Hobbies</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {(profile.hobbies || []).length ? (
-                    profile.hobbies.map((h) => (
-                      <span key={h} className="chip-neutral">
-                        {h}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-sm text-navy-400">Not specified</span>
-                  )}
+              <div>
+                <p className="label">Languages</p>
+                <div className="flex flex-wrap gap-2">
+                  {(profile.languages?.length ? profile.languages : ['Not specified']).map((l) => (
+                    <span key={l} className="chip-neutral">
+                      {l}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
+          </section>
 
-            {isCompanion && (
-              <>
-                <div className="mt-6">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-navy-500">Interests</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {(profile.interests || []).map((i) => (
-                      <span key={i} className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
-                        {i}
-                      </span>
-                    ))}
-                    {!profile.interests?.length && <span className="text-sm text-navy-400">No interests listed yet</span>}
-                  </div>
-                </div>
+          <section className="card p-5 sm:p-6">
+            <div className="flex items-center gap-2">
+              <FiClock className="h-5 w-5 text-brand-500" />
+              <h2 className="font-display text-lg font-bold text-navy-800">Availability</h2>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+                const active = (profile.availability || []).includes(day);
+                return (
+                  <span
+                    key={day}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                      active ? 'bg-brand-500 text-white' : 'bg-mist text-navy-400'
+                    }`}
+                  >
+                    {day.slice(0, 3)}
+                  </span>
+                );
+              })}
+            </div>
+            {profile.availabilityNote && <p className="mt-3 text-sm text-navy-500">{profile.availabilityNote}</p>}
+          </section>
 
-                <div className="mt-6 rounded-2xl border border-navy-800/10 p-4">
-                  <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-navy-500">
-                    <FiCalendar className="h-4 w-4" /> Typical availability
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {(profile.availability || []).length ? (
-                      profile.availability.map((d) => (
-                        <span key={d} className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                          {d}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-sm text-navy-400">Flexible — ask about dates</span>
-                    )}
-                  </div>
-                  {profile.availabilityNote && (
-                    <p className="mt-3 text-xs leading-relaxed text-navy-500">{profile.availabilityNote}</p>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-
-          {isCompanion && profile.photos?.length > 0 && (
-            <div className="card p-6">
+          {gallery.length > 1 && (
+            <section className="card p-5 sm:p-6">
               <h2 className="font-display text-lg font-bold text-navy-800">Photos</h2>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {profile.photos.map((p, i) => (
+                {gallery.slice(0, 6).map((src, i) => (
                   <img
-                    key={`${p}-${i}`}
-                    src={imageUrl(p)}
+                    key={`${src}-${i}`}
+                    src={imageUrl(src)}
                     alt={`${profile.name} photo ${i + 1}`}
-                    className="aspect-square w-full rounded-2xl object-cover"
+                    className="aspect-square w-full rounded-2xl bg-mist object-cover"
                     loading="lazy"
+                    decoding="async"
                   />
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="card p-6">
-            <h2 className="font-display text-lg font-bold text-navy-800">House rules & expectations</h2>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {[
-                'Social companionship only — never sexual services.',
-                'Meet in public places such as cafés, restaurants or malls.',
-                'Be punctual and respectful of agreed plans.',
-                'No pressure, no unsolicited personal questions.',
-                'Payment never happens through Companionly.',
-                'Either person can cancel or block at any time.',
-              ].map((rule) => (
-                <li key={rule} className="flex items-start gap-2 text-sm text-navy-600">
-                  <FiCheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> {rule}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
-              <FiXCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              Requests for sexual services are a permanent-ban offence. Report it immediately.
+          <section className="rounded-3xl border border-emerald-100 bg-emerald-50/70 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+                <FiShield className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-bold text-navy-800">Meet safely</h2>
+                <ul className="mt-2 space-y-1.5 text-sm text-navy-600">
+                  {[
+                    'Meet in a public place for the first time.',
+                    'Keep conversations respectful and consensual.',
+                    'Never send money or share financial details.',
+                    'Use Report or Block if anything feels off.',
+                  ].map((tip) => (
+                    <li key={tip} className="flex items-start gap-2">
+                      <FiCheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {tip}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
-      <BookingModal profile={profile} open={bookingOpen} onClose={() => setBookingOpen(false)} />
-      <ReportModal profile={profile} open={reportOpen} onClose={() => setReportOpen(false)} />
+      <BookingModal
+        open={bookingOpen}
+        onClose={() => setBookingOpen(false)}
+        companion={profile}
+        onSuccess={() => {
+          setBookingOpen(false);
+          toast.success('Meetup request sent.');
+          navigate('/dashboard/bookings');
+        }}
+      />
 
-      <Modal
-        open={connectOpen}
-        onClose={() => setConnectOpen(false)}
-        title="Send a connection request"
-        description={`Say hello to ${profile.name.split(' ')[0]}. A short, respectful note works best.`}
-      >
-        <form onSubmit={sendConnection} className="space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-mist p-3">
-            <Avatar src={profile.profileImage} name={profile.name} size="sm" />
-            <div>
-              <p className="text-sm font-bold text-navy-800">{profile.name}</p>
-              <p className="text-xs text-navy-500">Connections unlock messaging</p>
-            </div>
-          </div>
+      <Modal open={connectOpen} onClose={() => setConnectOpen(false)} title={`Connect with ${profile.name.split(' ')[0]}`}>
+        <form onSubmit={onConnect} className="space-y-4">
+          <p className="text-sm text-navy-500">
+            Send a friendly note. Once accepted, you can chat and plan a public meetup.
+          </p>
           <div>
             <label className="label" htmlFor="connect-message">
-              Your message
+              Message (optional)
             </label>
             <textarea
               id="connect-message"
               rows={4}
-              maxLength={500}
+              maxLength={400}
               value={connectMessage}
               onChange={(e) => setConnectMessage(e.target.value)}
-              placeholder={`Hi ${profile.name.split(' ')[0]}, I would love to connect and maybe grab a coffee sometime.`}
-              className="input resize-y"
+              placeholder="Hi! I saw we both like coffee and art — would love to connect."
+              className="input"
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setConnectOpen(false)} className="btn-outline">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setConnectOpen(false)} className="btn-ghost w-full sm:w-auto">
               Cancel
             </button>
-            <button type="submit" disabled={busy} className="btn-primary">
-              {busy ? 'Sending…' : 'Send request'}
+            <button type="submit" disabled={busy} className="btn-primary w-full sm:w-auto">
+              {busy ? 'Sending...' : 'Send request'}
             </button>
           </div>
         </form>
       </Modal>
+
+      <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} userId={profile.id} name={profile.name} />
     </div>
   );
 }

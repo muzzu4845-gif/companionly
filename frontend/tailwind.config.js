@@ -1,54 +1,57 @@
-/** @type {import('tailwindcss').Config} */
+﻿/** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
         brand: {
-          50: '#f3efff',
-          100: '#e7dfff',
-          200: '#cfc0ff',
-          300: '#b39dff',
-          400: '#9169ff',
-          500: '#6C3CE9',
-          600: '#5a2fd0',
-          700: '#4824a8',
-          800: '#372080',
-          900: '#291a5c',
+          50: '#f6f4ff',
+          100: '#ece8ff',
+          200: '#d9d2ff',
+          300: '#beb0ff',
+          400: '#9a84ff',
+          500: '#6f56e5',
+          600: '#5a3fd1',
+          700: '#472fae',
+          800: '#37268a',
+          900: '#2a1f63',
         },
         navy: {
-          900: '#0E0C1B',
-          800: '#151326',
-          700: '#1F1B35',
-          600: '#2A2544',
-          500: '#3A3459',
+          900: '#171427',
+          800: '#1f1b33',
+          700: '#2a2542',
+          600: '#3a3558',
+          500: '#5a5672',
         },
         accent: {
-          400: '#FF86B3',
-          500: '#FF5C9A',
-          600: '#EC3E80',
+          400: '#ffb3c9',
+          500: '#ff7fa8',
+          600: '#ea5e8b',
         },
-        ink: '#151326',
-        mist: '#F8F8FC',
+        ink: '#1f1b33',
+        mist: '#fbf8f5',
+        paper: '#fffdfb',
+        blush: '#fff1f5',
+        sage: '#eef6f1',
       },
       fontFamily: {
-        display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"DM Serif Display"', 'Georgia', 'serif'],
+        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         '4xl': '2rem',
       },
       boxShadow: {
-        soft: '0 10px 30px -12px rgba(21, 19, 38, 0.15)',
-        card: '0 18px 40px -24px rgba(21, 19, 38, 0.25)',
-        glow: '0 20px 60px -20px rgba(108, 60, 233, 0.55)',
-        pink: '0 20px 50px -24px rgba(255, 92, 154, 0.6)',
+        soft: '0 10px 30px -16px rgba(31, 27, 51, 0.16)',
+        card: '0 22px 50px -28px rgba(31, 27, 51, 0.28)',
+        glow: '0 18px 45px -20px rgba(111, 86, 229, 0.42)',
+        pink: '0 20px 45px -24px rgba(255, 127, 168, 0.45)',
       },
       backgroundImage: {
-        'brand-gradient': 'linear-gradient(120deg, #6C3CE9 0%, #9169FF 45%, #FF5C9A 100%)',
-        'navy-gradient': 'linear-gradient(160deg, #1F1B35 0%, #151326 60%, #0E0C1B 100%)',
+        'brand-gradient': 'linear-gradient(125deg, #5a3fd1 0%, #7a63ea 48%, #ff8bb0 100%)',
+        'navy-gradient': 'linear-gradient(160deg, #2a2442 0%, #1f1b33 58%, #171427 100%)',
         'mesh':
-          'radial-gradient(60% 60% at 15% 10%, rgba(108,60,233,0.30) 0%, transparent 60%), radial-gradient(50% 50% at 85% 20%, rgba(255,92,154,0.25) 0%, transparent 60%)',
+          'radial-gradient(55% 55% at 12% 10%, rgba(111,86,229,0.18) 0%, transparent 62%), radial-gradient(45% 45% at 88% 18%, rgba(255,127,168,0.16) 0%, transparent 60%), radial-gradient(40% 40% at 50% 100%, rgba(238,246,241,0.9) 0%, transparent 70%)',
       },
       keyframes: {
         'fade-up': {

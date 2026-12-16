@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FiLock, FiMail } from 'react-icons/fi';
 import AuthShell from '../components/AuthShell.jsx';
@@ -61,6 +61,7 @@ export default function Login() {
             id="email"
             type="email"
             autoComplete="email"
+            inputMode="email"
             required
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -83,7 +84,7 @@ export default function Login() {
           />
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-navy-500">Secure login with JWT sessions</span>
           <Link to="/forgot-password" className="text-xs font-semibold text-brand-600 hover:underline">
             Forgot password?
@@ -97,15 +98,15 @@ export default function Login() {
         )}
 
         <button type="submit" disabled={busy} className="btn-primary w-full py-3.5">
-          {busy ? 'Logging in…' : 'Log in'}
+          {busy ? 'Logging in...' : 'Log in'}
         </button>
       </form>
 
       <div className="mt-6 rounded-2xl border border-dashed border-navy-800/15 bg-mist p-4 text-xs leading-relaxed text-navy-500">
         <p className="font-semibold text-navy-700">Demo accounts (seeded)</p>
-        <p className="mt-1">Member: arjun@example.com / User@1234</p>
-        <p>Companion: priya@example.com / Companion@1234</p>
-        <p>Admin: admin@companionly.test / Admin@1234</p>
+        <p className="mt-1 break-words">Member: arjun@example.com / User@1234</p>
+        <p className="break-words">Companion: priya@example.com / Companion@1234</p>
+        <p className="break-words">Admin: admin@companionly.test / Admin@1234</p>
       </div>
     </AuthShell>
   );

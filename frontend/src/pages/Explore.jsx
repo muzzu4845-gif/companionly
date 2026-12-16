@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FiSearch, FiUsers } from 'react-icons/fi';
 import SearchFilters from '../components/SearchFilters.jsx';
@@ -137,25 +137,25 @@ export default function Explore() {
   };
 
   return (
-    <div className="container-page py-10 lg:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+    <div className="container-page py-8 sm:py-10 lg:py-14">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="max-w-2xl">
           <span className="chip">
             <FiUsers className="h-3 w-3" /> Discover
           </span>
           <h1 className="mt-3 font-display text-3xl font-extrabold text-navy-800 sm:text-4xl">Explore companions</h1>
-          <p className="mt-2 max-w-2xl text-sm text-navy-500">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-navy-500">
             Browse verified 18+ profiles. Filter by city, interests and availability, then send a connection or meetup
             request.
           </p>
         </div>
-        <div className="rounded-2xl bg-white px-4 py-3 text-center shadow-soft">
+        <div className="inline-flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-soft ring-1 ring-navy-800/5 sm:w-auto sm:min-w-[150px] sm:flex-col sm:justify-center sm:text-center">
           <p className="font-display text-2xl font-extrabold text-brand-600">{pagination.total ?? '—'}</p>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-navy-500">Companions</p>
         </div>
       </div>
 
-      <div className="mt-8 space-y-6">
+      <div className="mt-6 space-y-5 sm:mt-8 sm:space-y-6">
         <SearchFilters
           meta={meta}
           filters={filters}
@@ -179,7 +179,7 @@ export default function Explore() {
           />
         ) : profiles.length ? (
           <>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {profiles.map((profile, i) => (
                 <ProfileCard
                   key={profile.id}
