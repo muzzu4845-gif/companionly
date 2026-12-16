@@ -216,7 +216,7 @@ export default function Home() {
               transition={{ delay: 0.05 }}
               className="mt-6 max-w-3xl font-display text-[2.5rem] font-extrabold leading-[1.02] tracking-tight text-navy-900 sm:text-6xl lg:text-[4.25rem]"
             >
-              Find someone worth
+              Find someone worth{' '}
               <span className="block text-brand-600">making plans with.</span>
             </motion.h1>
 
