@@ -11,6 +11,7 @@ import {
   FiShield,
   FiStar,
   FiUsers,
+  FiX,
 } from 'react-icons/fi';
 import ProfileCard from '../components/ProfileCard.jsx';
 import { CardsSkeleton } from '../components/Skeleton.jsx';
@@ -97,18 +98,18 @@ const HOME_JSON_LD = {
 const STEPS = [
   {
     icon: FiSearch,
-    title: 'Discover real profiles',
-    text: 'Browse verified 18+ people by city, interests, languages and the kind of plan you actually want.',
+    title: 'Tell us what you enjoy',
+    text: 'Use filters for city, interests, languages and availability to find people who match your pace.',
   },
   {
     icon: FiHeart,
-    title: 'Start with intent',
-    text: 'Send a thoughtful request for coffee, dinner, a movie or a city walk. No pressure, no awkward guessing.',
+    title: 'Like with a note',
+    text: 'Send a short, thoughtful note for coffee, dinner, a movie or a public city outing. No pressure.',
   },
   {
     icon: FiCoffee,
-    title: 'Meet comfortably',
-    text: 'Chat after acceptance, confirm details, and meet in a public place where both people feel at ease.',
+    title: 'Meet in public',
+    text: 'Once accepted, chat, agree on the plan and meet somewhere public where you both feel comfortable.',
   },
 ];
 
@@ -152,7 +153,7 @@ const TESTIMONIALS = [
   },
 ];
 
-const PROMPTS = ['Coffee first', 'Museum buddy', 'Dinner plans', 'Weekend walk', 'Event + company'];
+const PLAN_CHIPS = ['Coffee', 'Dinner', 'Movie night', 'Museum walk', 'City outing'];
 
 export default function Home() {
   useDocumentTitle('Find Your Perfect Companion', {
@@ -190,33 +191,33 @@ export default function Home() {
     navigate(`/explore${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  const heroProfiles = featured.slice(0, 3);
+  const heroProfile = featured[0];
 
   return (
     <div className="overflow-x-clip">
       <JsonLd id="home" data={HOME_JSON_LD} />
 
-      <section className="relative overflow-hidden border-b border-navy-800/5 bg-[linear-gradient(180deg,#fcf8f5_0%,#fbf8f5_48%,#f6f3ff_100%)]">
+      <section className="relative overflow-hidden bg-white">
         <div className="absolute inset-0 -z-10 bg-mesh opacity-80" />
-        <div className="container-page grid items-center gap-10 pb-14 pt-8 sm:pb-18 sm:pt-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14 lg:pb-24 lg:pt-16">
+        <div className="container-page grid items-center gap-12 pb-14 pt-8 sm:pb-20 sm:pt-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14 lg:pb-24 lg:pt-16">
           <div className="min-w-0">
             <motion.p
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-semibold text-navy-700 shadow-soft ring-1 ring-navy-800/5"
+              className="inline-flex items-center gap-2 rounded-full border border-navy-800/10 bg-white px-4 py-2 text-xs font-semibold text-navy-700 shadow-soft"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Designed for real plans, not endless swiping
+              Verified 18+ social companionship
             </motion.p>
 
             <motion.h1
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 }}
-              className="mt-6 max-w-3xl font-display text-[2.4rem] leading-[0.96] text-navy-800 sm:text-6xl lg:text-[4.5rem]"
+              className="mt-6 max-w-3xl font-display text-[2.5rem] font-extrabold leading-[1.02] tracking-tight text-navy-900 sm:text-6xl lg:text-[4.25rem]"
             >
-              Meet people worth{' '}
-              <span className="block text-brand-700">making plans with.</span>
+              Find someone worth
+              <span className="block text-brand-600">making plans with.</span>
             </motion.h1>
 
             <motion.p
@@ -225,8 +226,8 @@ export default function Home() {
               transition={{ delay: 0.12 }}
               className="mt-6 max-w-xl text-base leading-relaxed text-navy-600 sm:text-lg"
             >
-              Companionly helps verified adults find thoughtful company for coffee, dinner, movies, events, and city outings.
-              Clear intentions. Public meetups. Your pace.
+              Companionly is the thoughtful way to meet verified people for coffee, dinner, movies, events and city
+              outings. Real profiles, clear intentions and public meetups.
             </motion.p>
 
             <motion.div
@@ -235,39 +236,36 @@ export default function Home() {
               transition={{ delay: 0.18 }}
               className="mt-8 flex flex-col gap-3 sm:flex-row"
             >
-              <Link to="/explore" className="btn-primary w-full px-7 sm:w-auto">
-                Browse profiles <FiArrowRight className="h-4 w-4" />
+              <Link to="/register" className="btn-primary w-full px-7 sm:w-auto">
+                Get started free <FiArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/register" className="btn-outline w-full px-7 sm:w-auto">
-                Create free account
+              <Link to="/explore" className="btn-outline w-full px-7 sm:w-auto">
+                See profiles
               </Link>
             </motion.div>
 
-            <div className="mt-8 flex flex-wrap gap-2">
-              {PROMPTS.map((prompt) => (
+            <div className="mt-7 flex flex-wrap gap-2">
+              {PLAN_CHIPS.map((plan) => (
                 <button
-                  key={prompt}
+                  key={plan}
                   type="button"
-                  onClick={() => {
-                    setSearch(prompt === 'Weekend walk' ? 'walk' : prompt.split(' ')[0].toLowerCase());
-                    navigate(`/explore?q=${encodeURIComponent(prompt === 'Weekend walk' ? 'walk' : prompt.split(' ')[0])}`);
-                  }}
-                  className="rounded-full border border-navy-800/10 bg-white/70 px-4 py-2 text-xs font-semibold text-navy-600 transition hover:border-brand-200 hover:bg-white hover:text-brand-700"
+                  onClick={() => navigate(`/explore?q=${encodeURIComponent(plan.split(' ')[0])}`)}
+                  className="rounded-full border border-navy-800/10 bg-white px-4 py-2 text-xs font-semibold text-navy-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                 >
-                  {prompt}
+                  {plan}
                 </button>
               ))}
             </div>
 
-            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-navy-800/8 pt-6 sm:max-w-md">
+            <div className="mt-9 grid max-w-md grid-cols-3 gap-4 border-t border-navy-800/10 pt-6">
               {[
                 ['8+', 'Cities'],
                 ['18+', 'Adults only'],
                 ['100%', 'Consent-first'],
               ].map(([value, label]) => (
                 <div key={label} className="min-w-0">
-                  <p className="font-display text-2xl text-navy-800 sm:text-3xl">{value}</p>
-                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-navy-500">{label}</p>
+                  <p className="font-display text-2xl font-extrabold text-navy-900">{value}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500">{label}</p>
                 </div>
               ))}
             </div>
@@ -277,120 +275,124 @@ export default function Home() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15, duration: 0.55 }}
-            className="relative mx-auto w-full max-w-xl lg:max-w-none"
+            className="relative mx-auto w-full max-w-[420px]"
           >
-            <div className="relative grid gap-4 sm:grid-cols-[1.05fr_0.95fr]">
-              <div className="space-y-4 sm:pt-10">
-                <div className="card overflow-hidden p-3">
-                  <div className="relative overflow-hidden rounded-[1.35rem] bg-brand-100">
-                    {heroProfiles[0]?.profileImage ? (
-                      <img
-                        src={imageUrl(heroProfiles[0].profileImage)}
-                        alt={heroProfiles[0].name}
-                        className="aspect-[4/5] w-full object-cover"
-                        loading="eager"
-                        decoding="async"
-                      />
-                    ) : (
-                      <div className="aspect-[4/5] w-full bg-brand-gradient" />
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy-900/80 via-navy-900/10 to-transparent p-5 text-white">
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">Featured profile</p>
-                      <p className="mt-2 font-display text-3xl leading-none">
-                        {heroProfiles[0]?.name?.split(' ')[0] || 'Priya'}
-                        {heroProfiles[0]?.age ? `, ${heroProfiles[0].age}` : ''}
-                      </p>
-                      <p className="mt-2 text-sm text-white/80">{heroProfiles[0]?.location?.city || 'Mumbai'} · Coffee, art, long conversations</p>
+            <div className="absolute -left-4 top-10 hidden h-28 w-28 rounded-full bg-brand-200/50 blur-3xl sm:block" />
+            <div className="absolute -right-3 bottom-16 hidden h-32 w-32 rounded-full bg-accent-400/30 blur-3xl sm:block" />
+
+            <div className="relative rounded-[2.25rem] border border-navy-800/10 bg-white p-3 shadow-card">
+              <div className="overflow-hidden rounded-[1.75rem] border border-navy-800/10">
+                <div className="relative aspect-[4/4.5] w-full bg-mist">
+                  {heroProfile?.profileImage ? (
+                    <img
+                      src={imageUrl(heroProfile.profileImage)}
+                      alt={heroProfile.name}
+                      className="h-full w-full object-cover"
+                      loading="eager"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center bg-brand-gradient font-display text-6xl font-extrabold text-white">
+                      {(heroProfile?.name || 'Companionly').slice(0, 2).toUpperCase()}
                     </div>
+                  )}
+                  <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 shadow-soft">
+                      <FiShield className="h-3.5 w-3.5" /> Verified profile
+                    </span>
+                    {heroProfile?.isOnline ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-navy-700 shadow-soft">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" /> Online
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent px-5 pb-5 pt-20 text-white">
+                    <p className="font-display text-3xl font-extrabold leading-none">
+                      {heroProfile?.name?.split(' ')[0] || 'Meera'}
+                      {heroProfile?.age ? <span className="font-medium text-white/85">, {heroProfile.age}</span> : null}
+                    </p>
+                    <p className="mt-2 flex items-center gap-1.5 text-sm text-white/90">
+                      <FiMapPin className="h-4 w-4" />
+                      {heroProfile?.location?.city || 'Mumbai'}
+                    </p>
                   </div>
                 </div>
 
-                <div className="card p-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-navy-500">A good first plan</p>
-                  <p className="mt-3 font-display text-2xl leading-tight text-navy-800">“Let’s grab coffee near a busy cafe and see if we vibe.”</p>
-                  <div className="mt-4 flex items-center gap-3">
-                    <div className="flex -space-x-2">
-                      {(heroProfiles.length ? heroProfiles : [{ name: 'A' }, { name: 'B' }, { name: 'C' }]).slice(0, 3).map((p, i) => (
-                        <span key={p.id || i} className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border-2 border-white bg-brand-100 text-[10px] font-bold text-brand-700">
-                          {p.profileImage ? <img src={imageUrl(p.profileImage)} alt="" className="h-full w-full object-cover" /> : p.name?.slice(0, 1)}
+                <div className="space-y-3 bg-white p-4">
+                  <div className="rounded-2xl border border-navy-800/10 p-4">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-navy-500">A little about me</p>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-navy-800">
+                      {heroProfile?.bio || 'Weekend coffee walks, good food and conversations that do not feel rushed.'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(heroProfile?.interests?.length ? heroProfile.interests : ['Coffee', 'Art', 'Travel'])
+                      .slice(0, 4)
+                      .map((item) => (
+                        <span key={item} className="rounded-full bg-mist px-3 py-1.5 text-xs font-medium text-navy-700">
+                          {item}
                         </span>
                       ))}
-                    </div>
-                    <p className="text-xs leading-relaxed text-navy-500">Public-first meetups with clear expectations.</p>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-5 pt-2">
+                    <span className="grid h-12 w-12 place-items-center rounded-full border border-navy-800/15 text-navy-700">
+                      <FiX className="h-5 w-5" />
+                    </span>
+                    <Link
+                      to={heroProfile?.id ? `/profiles/${heroProfile.id}` : '/explore'}
+                      className="grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-glow"
+                      aria-label="View profile"
+                    >
+                      <FiHeart className="h-6 w-6 fill-current" />
+                    </Link>
                   </div>
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-4">
-                <div className="card bg-navy-800 p-6 text-white">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/80">How it feels</span>
-                    <FiShield className="h-5 w-5 text-accent-400" />
-                  </div>
-                  <p className="mt-8 font-display text-3xl leading-tight">Less noise.</p>
-                  <p className="font-display text-3xl leading-tight text-accent-400">Better plans.</p>
-                  <p className="mt-4 text-sm leading-relaxed text-white/68">
-                    Profiles show interests, availability, and intent so you can plan something simple and comfortable.
-                  </p>
-                </div>
-
-                <div className="card p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-bold text-navy-800">Popular this week</p>
-                    <span className="text-xs font-semibold text-brand-700">Live</span>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {(heroProfiles.length ? heroProfiles : featured).slice(0, 3).map((p, i) => (
-                      <Link key={p.id || i} to={p.id ? `/profiles/${p.id}` : '/explore'} className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-mist">
-                        <div className="h-12 w-12 overflow-hidden rounded-2xl bg-brand-100">
-                          {p.profileImage ? (
-                            <img src={imageUrl(p.profileImage)} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
-                          ) : (
-                            <div className="grid h-full w-full place-items-center bg-brand-gradient text-xs font-bold text-white">{p.name?.slice(0, 2) || 'C'}</div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-navy-800">{p.name || 'Companion profile'}</p>
-                          <p className="truncate text-xs text-navy-500">{p.location?.city || 'Your city'} · {p.interests?.[0] || 'Social plans'}</p>
-                        </div>
-                        <FiArrowRight className="h-4 w-4 shrink-0 text-navy-400" />
-                      </Link>
-                    ))}
-                    {!loading && heroProfiles.length === 0 && (
-                      <p className="text-sm text-navy-500">New profiles appear here as companions join.</p>
-                    )}
-                  </div>
-                </div>
+            <div className="absolute -bottom-5 -left-3 hidden items-center gap-2 rounded-2xl border border-navy-800/10 bg-white px-4 py-3 shadow-card sm:flex">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-700">
+                <FiCoffee className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-navy-900">Coffee this weekend?</p>
+                <p className="text-[11px] text-navy-500">Sent with a like</p>
               </div>
             </div>
           </motion.div>
         </div>
       </section>
 
-      <section className="container-page -mt-5 sm:-mt-8">
+      <section className="container-page -mt-4 sm:-mt-8">
         <form
           onSubmit={submitSearch}
-          className="card relative z-10 grid gap-3 p-3 shadow-card sm:p-4 lg:grid-cols-[1fr_240px_auto] lg:items-center"
+          className="relative z-10 grid gap-3 rounded-[1.75rem] border border-navy-800/10 bg-white p-3 shadow-card sm:p-4 lg:grid-cols-[1fr_220px_auto] lg:items-center"
         >
           <div className="relative min-w-0">
-            <label htmlFor="home-search" className="sr-only">Search companions</label>
-            <FiSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-navy-400" />
+            <label htmlFor="home-search" className="sr-only">
+              Search companions
+            </label>
+            <FiSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-navy-500" />
             <input
               id="home-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Try “coffee”, “museum”, or a name…"
-              className="input border-navy-800/5 bg-mist/45 pl-11"
+              placeholder="Try “coffee”, “movies”, or a name…"
+              className="input border-navy-800/5 bg-mist/60 pl-11"
             />
           </div>
           <div className="relative">
-            <label htmlFor="home-city" className="sr-only">City</label>
-            <FiMapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <label htmlFor="home-city" className="sr-only">
+              City
+            </label>
+            <FiMapPin className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" />
             <select
               id="home-city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="input cursor-pointer border-navy-800/5 bg-mist/45 pl-10"
+              className="input cursor-pointer border-navy-800/5 bg-mist/60 pl-10"
             >
               <option value="">Any city</option>
               {cities.map((c) => (
@@ -407,12 +409,12 @@ export default function Home() {
       </section>
 
       <section className="container-page mt-16 sm:mt-20">
-        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Fresh profiles</p>
-            <h2 className="section-title mt-3">People open to good company.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">Fresh profiles</p>
+            <h2 className="section-title mt-2">People open to good company.</h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-navy-500 sm:text-base">
-              Real profiles with interests, availability, and boundaries — so planning feels natural.
+              Browse real profiles with interests, availability and boundaries so planning feels natural.
             </p>
           </div>
           <Link to="/explore" className="btn-outline btn-sm w-full sm:w-auto">
@@ -444,18 +446,12 @@ export default function Home() {
       </section>
 
       <section id="how-it-works" className="container-page mt-20 scroll-mt-24 sm:mt-24">
-        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
-          <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">How it works</p>
-            <h2 className="section-title mt-3">Simple, respectful, and easy to use.</h2>
-            <p className="mt-3 text-sm leading-relaxed text-navy-500 sm:text-base">
-              The whole experience is built around one idea: make meeting for a public social plan feel comfortable for both people.
-            </p>
-          </div>
-          <div className="rounded-[1.75rem] border border-brand-100 bg-brand-50/60 p-5 sm:p-6">
-            <p className="font-display text-2xl text-navy-800">Built for public plans</p>
-            <p className="mt-2 text-sm leading-relaxed text-navy-600">Coffee, dinners, movies, events, walks, shopping — social companionship only. Every request needs consent.</p>
-          </div>
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">How it works</p>
+          <h2 className="section-title mt-2">Simple, respectful, and easy to use.</h2>
+          <p className="mt-3 text-sm leading-relaxed text-navy-500 sm:text-base">
+            The whole experience is built around making a public social plan feel comfortable for both people.
+          </p>
         </div>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3 md:gap-6">
@@ -466,15 +462,15 @@ export default function Home() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.08 }}
-              className="card p-6"
+              className="rounded-[1.75rem] border border-navy-800/10 bg-white p-6 shadow-soft"
             >
               <div className="flex items-center justify-between gap-4">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-50 text-brand-700">
                   <step.icon className="h-5 w-5" />
                 </span>
-                <span className="font-display text-3xl text-navy-800/10">0{i + 1}</span>
+                <span className="font-display text-3xl font-extrabold text-navy-800/10">0{i + 1}</span>
               </div>
-              <h3 className="mt-6 font-sans text-lg font-bold text-navy-800">{step.title}</h3>
+              <h3 className="mt-6 font-display text-lg font-extrabold text-navy-900">{step.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-navy-500">{step.text}</p>
             </motion.div>
           ))}
@@ -482,10 +478,10 @@ export default function Home() {
       </section>
 
       <section className="container-page mt-20 sm:mt-24">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Where to meet</p>
-            <h2 className="section-title mt-3">Find company in your city.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">Where to meet</p>
+            <h2 className="section-title mt-2">Find company in your city.</h2>
           </div>
           <Link to="/explore" className="text-sm font-semibold text-brand-700 hover:underline">
             Browse all cities →
@@ -496,13 +492,13 @@ export default function Home() {
             <Link
               key={c}
               to={`/explore?city=${encodeURIComponent(c)}`}
-              className="group flex min-h-[84px] items-center justify-between gap-4 rounded-[1.5rem] border border-navy-800/6 bg-white px-5 py-4 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-soft"
+              className="group flex min-h-[76px] items-center justify-between gap-4 rounded-3xl border border-navy-800/10 bg-white px-5 py-4 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft"
             >
               <span className="min-w-0">
-                <span className="block truncate font-display text-2xl text-navy-800">{c}</span>
-                <span className="mt-1 block text-xs font-medium uppercase tracking-[0.1em] text-navy-500">View profiles</span>
+                <span className="block truncate font-display text-lg font-extrabold text-navy-900">{c}</span>
+                <span className="mt-0.5 block text-xs text-navy-500">View profiles</span>
               </span>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mist text-navy-500 transition group-hover:bg-brand-600 group-hover:text-white">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist text-navy-700 transition group-hover:bg-brand-600 group-hover:text-white">
                 <FiArrowRight className="h-4 w-4" />
               </span>
             </Link>
@@ -513,18 +509,21 @@ export default function Home() {
       <section id="faq" className="container-page mt-20 scroll-mt-24 sm:mt-24">
         <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Common questions</p>
-            <h2 className="section-title mt-3">Clear answers, before you meet.</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">Common questions</p>
+            <h2 className="section-title mt-2">Clear answers, before you meet.</h2>
             <p className="mt-3 text-sm leading-relaxed text-navy-500 sm:text-base">
               What Companionly is, how verification works, and what to expect from a safe public meetup.
             </p>
           </div>
           <div className="grid gap-3">
             {HOME_FAQ.map((item) => (
-              <details key={item.q} className="card group p-5 sm:p-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-sans text-base font-bold text-navy-800 [&::-webkit-details-marker]:hidden">
+              <details key={item.q} className="group rounded-3xl border border-navy-800/10 bg-white p-5 shadow-soft sm:p-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-sans text-[15px] font-bold text-navy-900 [&::-webkit-details-marker]:hidden">
                   <span className="pr-2">{item.q}</span>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist text-brand-700 transition group-open:rotate-45" aria-hidden="true">
+                  <span
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist text-brand-700 transition group-open:rotate-45"
+                    aria-hidden="true"
+                  >
                     +
                   </span>
                 </summary>
@@ -535,16 +534,18 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="safety" className="mt-20 scroll-mt-24 border-y border-navy-800/5 bg-[#f6f3ef] py-16 sm:mt-24 sm:py-20">
+      <section id="safety" className="mt-20 scroll-mt-24 bg-mist py-16 sm:mt-24 sm:py-20">
         <div className="container-page grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-navy-700 shadow-soft ring-1 ring-navy-800/5">
+            <span className="inline-flex items-center gap-2 rounded-full border border-navy-800/10 bg-white px-4 py-2 text-xs font-semibold text-navy-700 shadow-soft">
               <FiShield className="h-3.5 w-3.5 text-brand-700" /> Safety first
             </span>
-            <h2 className="mt-5 font-display text-4xl leading-[1.05] text-navy-800 sm:text-5xl">Real connections, clear boundaries.</h2>
+            <h2 className="mt-5 font-display text-3xl font-extrabold leading-[1.08] text-navy-900 sm:text-4xl lg:text-[2.75rem]">
+              Real connections, clear boundaries.
+            </h2>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-navy-600 sm:text-base">
-              Companionly is for social companionship only. We built the product around consent, privacy and public meetups
-              so you always know where you stand.
+              Companionly is for social companionship only. We built the product around consent, privacy and public
+              meetups so you always know where you stand.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link to="/register" className="btn-primary w-full sm:w-auto">
@@ -557,9 +558,9 @@ export default function Home() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {SAFETY.map((item) => (
-              <div key={item.title} className="rounded-[1.75rem] border border-navy-800/6 bg-white/80 p-6">
+              <div key={item.title} className="rounded-[1.75rem] border border-navy-800/10 bg-white p-6 shadow-soft">
                 <FiCheckCircle className="h-5 w-5 text-emerald-600" />
-                <h3 className="mt-4 font-sans text-base font-bold text-navy-800">{item.title}</h3>
+                <h3 className="mt-4 font-display text-base font-extrabold text-navy-900">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-navy-500">{item.text}</p>
               </div>
             ))}
@@ -569,22 +570,22 @@ export default function Home() {
 
       <section className="container-page mt-20 sm:mt-24">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Community</p>
-          <h2 className="section-title mt-3">People like the clarity.</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">Community</p>
+          <h2 className="section-title mt-2">People like the clarity.</h2>
         </div>
         <div className="mt-10 grid gap-5 md:grid-cols-3 md:gap-6">
           {TESTIMONIALS.map((t) => (
-            <div key={t.name} className="card p-6">
+            <div key={t.name} className="rounded-[1.75rem] border border-navy-800/10 bg-white p-6 shadow-soft">
               <div className="flex gap-1 text-amber-400">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <FiStar key={i} className="h-4 w-4 fill-amber-400" />
                 ))}
               </div>
-              <p className="mt-5 text-sm leading-relaxed text-navy-600">“{t.quote}”</p>
+              <p className="mt-5 text-sm leading-relaxed text-navy-700">“{t.quote}”</p>
               <div className="mt-6 flex items-center gap-3">
                 <Avatar name={t.name} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-navy-800">{t.name}</p>
+                  <p className="truncate text-sm font-bold text-navy-900">{t.name}</p>
                   <p className="text-xs text-navy-500">{t.city}</p>
                 </div>
               </div>
@@ -595,23 +596,25 @@ export default function Home() {
 
       <section className="container-page mt-20 sm:mt-24">
         <div className="relative overflow-hidden rounded-[2rem] bg-navy-800 px-6 py-10 text-white shadow-card sm:px-10 sm:py-14">
-          <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-brand-500/30 blur-3xl" />
           <div className="absolute -bottom-10 left-10 h-40 w-40 rounded-full bg-accent-500/20 blur-3xl" />
           <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
             <div className="max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90">
                 <FiUsers className="h-3.5 w-3.5" /> 18+ only · non-sexual · public meetups
               </p>
-              <h2 className="mt-5 font-display text-4xl leading-[1.02] sm:text-5xl">Ready for a better plan this week?</h2>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/72 sm:text-base">
-                Create a free account, verify your email, and find someone who actually wants to do the same thing.
+              <h2 className="mt-5 font-display text-3xl font-extrabold leading-[1.05] text-white sm:text-4xl lg:text-5xl">
+                Ready for a better plan this week?
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+                Create a free account, verify your email and find someone who wants to do the same thing.
               </p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:min-w-[220px]">
-              <Link to="/register" className="btn w-full bg-white text-navy-800 hover:bg-white/92">
-                Create free account
+            <div className="flex flex-col gap-3 sm:flex-row lg:min-w-[220px] lg:flex-col">
+              <Link to="/register" className="btn w-full bg-white text-navy-900 hover:bg-white/90">
+                Get started free
               </Link>
-              <Link to="/explore" className="btn w-full border border-white/20 bg-transparent text-white hover:bg-white/10">
+              <Link to="/explore" className="btn w-full border border-white/25 bg-transparent text-white hover:bg-white/10">
                 Explore profiles
               </Link>
             </div>
