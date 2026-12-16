@@ -23,7 +23,6 @@ import Avatar from '../components/Avatar.jsx';
 
 const SITE = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
 
-/** Keep in sync with HOME_FAQ in backend/server.js (server-rendered JSON-LD). */
 const HOME_FAQ = [
   {
     q: 'What is Companionly?',
@@ -368,7 +367,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Search band */}
       <section className="container-page -mt-5 sm:-mt-8">
         <form
           onSubmit={submitSearch}
@@ -408,7 +406,6 @@ export default function Home() {
         </form>
       </section>
 
-      {/* Featured */}
       <section className="container-page mt-16 sm:mt-20">
         <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div className="max-w-2xl">
@@ -445,7 +442,7 @@ export default function Home() {
           )}
         </div>
       </section>
-      {/* How it works */}
+
       <section id="how-it-works" className="container-page mt-20 scroll-mt-24 sm:mt-24">
         <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
           <div className="max-w-xl">
@@ -484,7 +481,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Cities */}
       <section className="container-page mt-20 sm:mt-24">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div>
@@ -514,7 +510,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FAQ */}
       <section id="faq" className="container-page mt-20 scroll-mt-24 sm:mt-24">
         <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
           <div className="max-w-xl">
@@ -540,7 +535,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Safety */}
       <section id="safety" className="mt-20 scroll-mt-24 border-y border-navy-800/5 bg-[#f6f3ef] py-16 sm:mt-24 sm:py-20">
         <div className="container-page grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
           <div>
@@ -573,7 +567,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Testimonials */}
       <section className="container-page mt-20 sm:mt-24">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Community</p>
@@ -600,7 +593,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CTA */}
       <section className="container-page mt-20 sm:mt-24">
         <div className="relative overflow-hidden rounded-[2rem] bg-navy-800 px-6 py-10 text-white shadow-card sm:px-10 sm:py-14">
           <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-brand-500/20 blur-3xl" />

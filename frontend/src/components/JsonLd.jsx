@@ -1,10 +1,5 @@
 import { useEffect } from 'react';
 
-/**
- * Injects route-specific structured data for search engines.
- * Passing a falsy `data` removes any server-injected node with the same id, so
- * a failed profile load cannot leave stale JSON-LD behind after navigation.
- */
 export default function JsonLd({ id, data }) {
   useEffect(() => {
     const elementId = `jsonld-${id}`;

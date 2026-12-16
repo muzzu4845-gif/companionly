@@ -33,8 +33,7 @@ export default function MyProfile() {
   const toast = useToast();
   const avatarInput = useRef(null);
   const photoInput = useRef(null);
-  // Only (re)initialise the form when a different account loads, so a photo
-  // upload or background refresh cannot wipe unsaved edits.
+
   const formOwner = useRef(null);
 
   const [form, setForm] = useState(() => formFromUser({ location: {}, availability: [] }));
@@ -79,7 +78,7 @@ export default function MyProfile() {
         acceptingBookings: form.acceptingBookings,
       });
       toast.success(data.message || 'Profile updated.');
-      // The update response is authoritative; no follow-up GET needed.
+
       setUser((u) => ({ ...u, ...data.data }));
     } catch (err) {
       toast.error(errorMessage(err));

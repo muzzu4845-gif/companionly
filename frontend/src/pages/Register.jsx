@@ -44,7 +44,7 @@ export default function Register() {
     if (!form.dateOfBirth) return null;
     const dob = new Date(`${form.dateOfBirth}T00:00:00Z`);
     if (Number.isNaN(dob.getTime())) return null;
-    // Match the backend calculation, which uses UTC calendar fields.
+
     const now = new Date();
     let a = now.getUTCFullYear() - dob.getUTCFullYear();
     const m = now.getUTCMonth() - dob.getUTCMonth();
@@ -136,8 +136,7 @@ export default function Register() {
                 type="button"
                 onClick={() => {
                   setRole(opt.value);
-                  // Keep the hidden gender in sync with the chosen role so the
-                  // submit-time validation cannot fail unexpectedly.
+
                   if (opt.value === 'companion') set({ gender: 'female' });
                 }}
                 className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${

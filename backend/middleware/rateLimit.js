@@ -19,10 +19,6 @@ export const authLimiter = rateLimit({
   message: { success: false, message: 'Too many authentication attempts. Try again in 15 minutes.' },
 });
 
-/**
- * Per-user messaging quota shared with Socket.IO sends so switching
- * transports cannot bypass the limit.
- */
 export const messageLimiter = (req, res, next) => {
   if (!req.user?._id) return next();
   if (!consumeMessageQuota(req.user._id)) {

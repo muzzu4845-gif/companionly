@@ -1,6 +1,3 @@
-/**
- * Age helpers used for 18+ verification.
- */
 export const yearsSince = (date, now = new Date()) => {
   const dob = new Date(date);
   if (Number.isNaN(dob.getTime())) return NaN;

@@ -1,7 +1,3 @@
-/**
- * Lightweight end-to-end smoke test against a running API.
- * Usage: node scripts/smoke.js
- */
 const BASE = process.env.API_URL || 'http://localhost:5000/api';
 
 let pass = 0;

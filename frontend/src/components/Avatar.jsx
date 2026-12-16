@@ -20,7 +20,6 @@ const initialsOf = (name = '') =>
     .toUpperCase() || '?';
 
 export default function Avatar({ src, name, size = 'md', online, ring = false, className = '' }) {
-  // Remember which URL failed rather than a boolean, so changing `src` retries.
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src) && failedSrc !== src;
 

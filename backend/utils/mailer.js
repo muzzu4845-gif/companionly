@@ -6,7 +6,6 @@ const hasSmtp = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 const hasBrevo = () => Boolean(process.env.BREVO_API_KEY);
 const hasMailjet = () => Boolean(process.env.MAILJET_API_KEY && process.env.MAILJET_SECRET);
 
-/** Which provider will be used, without revealing any secret. */
 export const mailProvider = () => {
   if (hasBrevo()) return 'brevo';
   if (hasMailjet()) return 'mailjet';
@@ -30,7 +29,6 @@ const getTransporter = () => {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
       secure: Number(process.env.SMTP_PORT) === 465,
-      // Never silently downgrade to plaintext and leak SMTP credentials.
       requireTLS: true,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
@@ -39,16 +37,11 @@ const getTransporter = () => {
       'Email is not configured. Set BREVO_API_KEY or MAILJET_API_KEY/MAILJET_SECRET (HTTPS APIs) in production.'
     );
   } else {
-    // Development fallback: writes the message to stdout instead of sending it.
     transporter = nodemailer.createTransport({ jsonTransport: true });
   }
   return transporter;
 };
 
-/**
- * Brevo's HTTPS API works on hosts that block outbound SMTP ports (for
- * example Render's free web services) and needs only a verified sender.
- */
 const sendWithBrevo = async ({ to, subject, text, html }) => {
   const sender = parseFrom(process.env.MAIL_FROM);
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -75,10 +68,6 @@ const sendWithBrevo = async ({ to, subject, text, html }) => {
   return response.json().catch(() => ({}));
 };
 
-/**
- * Mailjet's HTTPS API. Same idea as Brevo: works on hosts that block outbound
- * SMTP ports and only needs a verified sender address.
- */
 const sendWithMailjet = async ({ to, subject, text, html }) => {
   const sender = parseFrom(process.env.MAIL_FROM);
   const auth = Buffer.from(
@@ -111,14 +100,10 @@ const sendWithMailjet = async ({ to, subject, text, html }) => {
     throw new Error(`Mailjet API rejected the email (${response.status}): ${detail.slice(0, 300)}`);
   }
 
-  // Mailjet answers 200 even when a message is refused, with a per-message status.
-  // Treat a missing status (including an unreadable body) as a failure so the
-  // caller never stores a credential for a mail that was not accepted.
   let parsed = {};
   try {
     parsed = JSON.parse(detail);
   } catch {
-    /* ignore non-JSON bodies */
   }
   const status = parsed?.Messages?.[0]?.Status;
   if (status !== 'success') {

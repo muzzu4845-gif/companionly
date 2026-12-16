@@ -19,7 +19,6 @@ const SECRET = () => {
   return secret;
 };
 
-/** Fail fast on startup when the signing secret is not configured. */
 export const assertAuthConfig = () => {
   SECRET();
 };

@@ -59,7 +59,7 @@ export default function ProfileDetail() {
   const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, '');
   const profileJsonLd = useMemo(() => {
     if (!profile) return null;
-    // Resolve via imageUrl so split deployments point at the API/asset origin.
+
     const resolvedImage = imageUrl(profile.profileImage || '');
     const absoluteImage = /^https?:\/\//i.test(resolvedImage)
       ? resolvedImage

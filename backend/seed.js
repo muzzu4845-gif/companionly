@@ -207,8 +207,6 @@ const seed = async () => {
   const fresh = process.argv.includes('--fresh');
   const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/companion_booking';
 
-  // Wiping is destructive: never let a stray `npm run smoke` (which reseeds)
-  // erase the production database, which may share an Atlas cluster with dev.
   let dbHost = '';
   let dbName = '';
   try {
@@ -216,7 +214,6 @@ const seed = async () => {
     dbHost = parsed.hostname;
     dbName = decodeURIComponent(parsed.pathname.replace(/^\//, '').split('?')[0]);
   } catch {
-    /* fall through: mongodb may use non-URL syntax */
   }
   const localHost = ['localhost', '127.0.0.1', '::1'].includes(dbHost);
   const devName = /(^|[-_])(dev|test|local)([-_]|$)/i.test(dbName) || dbName === 'companion_booking';
@@ -289,8 +286,6 @@ const seed = async () => {
 
   const companions = [];
   for (const [i, c] of COMPANIONS.entries()) {
-    // Keep companion avatar indices disjoint from the member avatars above so
-    // each seeded user gets its own generated image file.
     const image = writeAvatar(MEMBERS.length + i + 2, c.name);
     companions.push(
       await User.create({
@@ -318,7 +313,6 @@ const seed = async () => {
     );
   }
 
-  // Connections (accepted) unlock chat
   await Connection.create({
     requesterId: members[0]._id,
     companionId: companions[0]._id,
@@ -398,7 +392,6 @@ seed().catch(async (err) => {
   try {
     await mongoose.connection.close();
   } catch {
-    /* ignore */
   }
   process.exit(1);
 });

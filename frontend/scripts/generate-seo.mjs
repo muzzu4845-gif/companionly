@@ -3,7 +3,6 @@ import path from 'node:path';
 
 const root = process.cwd();
 
-/** Minimal .env reader: Vite loads these file(s), but this script is its own process. */
 const parseEnvFile = (file) => {
   if (!fs.existsSync(file)) return {};
   const values = {};
@@ -22,8 +21,6 @@ const parseEnvFile = (file) => {
   return values;
 };
 
-// Same precedence as Vite: exported env > .env[mode].local > .env[mode] > .env.local > .env.
-// `vite build` defaults to production mode (not NODE_ENV), so match that here.
 const modeArg = process.argv.find((arg) => arg.startsWith('--mode='));
 const mode = modeArg ? modeArg.slice('--mode='.length) : 'production';
 const fileEnv = {
@@ -84,7 +81,6 @@ Sitemap: ${site}/sitemap.xml
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap, 'utf8');
 fs.writeFileSync(path.join(dist, 'robots.txt'), robots, 'utf8');
 
-// Optional search-engine ownership verification meta tags.
 const verifications = [
   ['google-site-verification', readEnv('VITE_GOOGLE_SITE_VERIFICATION')],
   ['msvalidate.01', readEnv('VITE_BING_SITE_VERIFICATION')],

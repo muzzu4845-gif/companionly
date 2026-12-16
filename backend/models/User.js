@@ -28,7 +28,6 @@ const userSchema = new mongoose.Schema(
     dateOfBirth: { type: Date, required: true },
     gender: { type: String, enum: ['male', 'female', 'other'], required: true },
     role: { type: String, enum: ['user', 'companion', 'admin'], default: 'user' },
-
     profileImage: { type: String, default: '' },
     photos: { type: [String], default: [] },
     bio: { type: String, default: '', maxlength: 1200 },
@@ -38,14 +37,11 @@ const userSchema = new mongoose.Schema(
     hobbies: { type: [String], default: [] },
     availability: { type: [{ type: String, enum: DAYS }], default: [] },
     availabilityNote: { type: String, default: '', maxlength: 200 },
-
-    // Verification / account state
     emailVerified: { type: Boolean, default: false },
     verificationCodeHash: { type: String, select: false },
     verificationCodeExpires: { type: Date, select: false },
     resetPasswordHash: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
-
     verificationStatus: {
       type: String,
       enum: ['unverified', 'pending', 'verified', 'rejected'],
@@ -56,10 +52,7 @@ const userSchema = new mongoose.Schema(
     profileVisible: { type: Boolean, default: true },
     acceptingBookings: { type: Boolean, default: true },
     showPhone: { type: Boolean, default: false },
-
-    // Incremented whenever the password changes so older JWTs stop working.
     tokenVersion: { type: Number, default: 0 },
-
     blockedUsers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: [] },
     isOnline: { type: Boolean, default: false },
     lastSeen: { type: Date, default: Date.now },
@@ -89,10 +82,6 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-/**
- * Public shape of a user. Private contact data is only included for the owner
- * (or, when explicitly enabled, a companion's phone for a confirmed booking).
- */
 userSchema.methods.toPublic = function toPublic(viewer = null) {
   const isOwner = viewer && String(viewer._id) === String(this._id);
   const isAdmin = viewer && viewer.role === 'admin';
@@ -123,8 +112,7 @@ userSchema.methods.toPublic = function toPublic(viewer = null) {
 
   if (isOwner || isAdmin) {
     data.email = this.email;
-    // Only emit phone when the document actually loaded it. Repositories that
-    // select +phone for owner/admin responses must be used for this to appear.
+
     if (this.phone !== undefined) data.phone = this.phone;
     data.showPhone = this.showPhone;
     data.isActive = this.isActive;

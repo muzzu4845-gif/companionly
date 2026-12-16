@@ -59,7 +59,6 @@ export const timeAgo = (value) => {
 };
 
 export const todayISO = () => {
-  // Local calendar date (toISOString would shift to the previous day in UTC+).
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };

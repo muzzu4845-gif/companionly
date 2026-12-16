@@ -12,7 +12,6 @@ const shape = (c) => ({
   companion: c.companionId?.toPublic ? c.companionId.toPublic() : c.companionId,
 });
 
-/** POST /api/connections */
 export const sendConnectionRequest = asyncHandler(async (req, res) => {
   const { companionId, message = '' } = req.body;
   if (String(companionId) === String(req.user._id)) throw new ApiError(400, 'Invalid request.');
@@ -27,8 +26,7 @@ export const sendConnectionRequest = asyncHandler(async (req, res) => {
   if (existing) {
     if (existing.status === 'accepted') throw new ApiError(409, 'You are already connected.');
     if (existing.status === 'pending') throw new ApiError(409, 'Your request is already pending.');
-    // Re-send only from the state that authorised it: a concurrent acceptance
-    // must not be overwritten by this write.
+
     const resent = await Connection.findOneAndUpdate(
       { _id: existing._id, status: 'declined' },
       { $set: { status: 'pending', message: String(message).slice(0, 500) } },
@@ -58,7 +56,6 @@ export const sendConnectionRequest = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/connections/received */
 export const receivedConnections = asyncHandler(async (req, res) => {
   if (req.user.role !== 'companion') throw new ApiError(403, 'Only companions receive connection requests.');
   const list = await Connection.find({ companionId: req.user._id })
@@ -67,7 +64,6 @@ export const receivedConnections = asyncHandler(async (req, res) => {
   res.json({ success: true, data: list.map(shape) });
 });
 
-/** GET /api/connections/sent */
 export const sentConnections = asyncHandler(async (req, res) => {
   const list = await Connection.find({ requesterId: req.user._id })
     .sort({ createdAt: -1 })
@@ -77,7 +73,6 @@ export const sentConnections = asyncHandler(async (req, res) => {
 
 const respond = (decision) =>
   asyncHandler(async (req, res) => {
-    // Atomic: only the first decision on a pending record takes effect.
     const conn = await Connection.findOneAndUpdate(
       { _id: req.params.id, companionId: req.user._id, status: 'pending' },
       { $set: { status: decision } },

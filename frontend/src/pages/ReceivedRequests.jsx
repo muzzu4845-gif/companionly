@@ -25,7 +25,7 @@ export default function ReceivedRequests() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
-  const [dialog, setDialog] = useState(null); // { booking, action }
+  const [dialog, setDialog] = useState(null);
   const [note, setNote] = useState('');
   const requestRef = useRef(0);
 
@@ -47,7 +47,6 @@ export default function ReceivedRequests() {
 
   const applyUpdated = (updated) => {
     setBookings((list) => {
-      // Drop the row when it no longer belongs to the active tab.
       if (tab && updated.status !== tab) return list.filter((b) => b.id !== updated.id);
       return list.map((b) => (b.id === updated.id ? updated : b));
     });
@@ -55,7 +54,6 @@ export default function ReceivedRequests() {
 
   useEffect(() => {
     load(tab);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   const openDialog = (booking, action) => {

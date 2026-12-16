@@ -40,7 +40,6 @@ const monthlySeries = async (Model, months = 6, match = {}) => {
   }));
 };
 
-/** GET /api/admin/dashboard */
 export const dashboard = asyncHandler(async (_req, res) => {
   const [
     totalUsers,
@@ -121,7 +120,6 @@ export const dashboard = asyncHandler(async (_req, res) => {
   });
 });
 
-/** GET /api/admin/users */
 export const listUsers = asyncHandler(async (req, res) => {
   const { role, status, verified, q, page = 1, limit = 20 } = req.query;
   const filter = { role: { $ne: 'admin' } };
@@ -158,7 +156,6 @@ export const listUsers = asyncHandler(async (req, res) => {
   });
 });
 
-/** PUT /api/admin/users/:id/status */
 export const updateUserStatus = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id).select('+phone');
   if (!user) throw new ApiError(404, 'User not found.');
@@ -179,8 +176,6 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   await user.save({ validateBeforeSave: false });
 
   if (isActive === false) {
-    // Existing sockets would otherwise keep relaying presence, typing and
-    // receipts until they happened to reconnect.
     disconnectUser(req.app.get('io'), user._id, 'Account suspended');
   }
 
@@ -191,7 +186,6 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/admin/reports */
 export const listReports = asyncHandler(async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
   const filter = {};
@@ -236,7 +230,6 @@ export const listReports = asyncHandler(async (req, res) => {
   });
 });
 
-/** PUT /api/admin/reports/:id */
 export const updateReport = asyncHandler(async (req, res) => {
   const { status, resolutionNote = '' } = req.body;
   if (!['reviewed', 'resolved', 'dismissed'].includes(status)) {
@@ -253,7 +246,6 @@ export const updateReport = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Report updated.', data: { id: report._id, status: report.status } });
 });
 
-/** GET /api/admin/bookings */
 export const listBookings = asyncHandler(async (req, res) => {
   const { status, page = 1, limit = 20 } = req.query;
   const filter = {};

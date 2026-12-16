@@ -45,7 +45,6 @@ export default function MyBookings() {
 
   useEffect(() => {
     load(tab);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   const cancel = async (booking) => {

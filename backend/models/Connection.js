@@ -1,9 +1,5 @@
 import mongoose from 'mongoose';
 
-/**
- * A connection request is the opt-in step that unlocks chat between a member
- * and a companion before any booking exists.
- */
 const connectionSchema = new mongoose.Schema(
   {
     requesterId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

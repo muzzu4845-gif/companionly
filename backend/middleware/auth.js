@@ -32,7 +32,6 @@ export const protect = asyncHandler(async (req, _res, next) => {
   next();
 });
 
-/** Optional auth: attaches req.user when a valid token is present. */
 export const optionalAuth = asyncHandler(async (req, _res, next) => {
   const token = extractToken(req);
   if (!token) return next();
@@ -47,7 +46,6 @@ export const optionalAuth = asyncHandler(async (req, _res, next) => {
       req.user = user;
     }
   } catch {
-    /* ignore invalid token for optional routes */
   }
   return next();
 });

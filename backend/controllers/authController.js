@@ -10,9 +10,7 @@ const devCodes = () => process.env.SHOW_DEV_CODES === 'true' && process.env.NODE
 
 const issueVerification = async (user, { strict = false } = {}) => {
   const code = randomCode(6);
-  // Deliver first, then commit the code. If delivery fails the previously
-  // issued (still usable) code is preserved instead of being replaced by an
-  // undelivered one.
+
   try {
     await sendVerificationEmail(user, code);
   } catch (err) {
@@ -26,7 +24,6 @@ const issueVerification = async (user, { strict = false } = {}) => {
   return { code, delivered: true };
 };
 
-// POST /api/auth/register
 export const register = asyncHandler(async (req, res) => {
   const {
     name,
@@ -87,7 +84,6 @@ export const register = asyncHandler(async (req, res) => {
   });
 });
 
-// POST /api/auth/login
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password +phone');
@@ -114,12 +110,10 @@ export const login = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/auth/me
 export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, user: req.user.toPublic(req.user) });
 });
 
-// POST /api/auth/logout
 export const logout = asyncHandler(async (req, res) => {
   if (req.user) {
     req.user.isOnline = false;
@@ -130,7 +124,6 @@ export const logout = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'You have been logged out.' });
 });
 
-// POST /api/auth/verify-email
 export const verifyEmail = asyncHandler(async (req, res) => {
   const { code } = req.body;
   const user = await User.findById(req.user._id).select(
@@ -161,7 +154,6 @@ export const verifyEmail = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Email verified. Welcome aboard!', user: user.toPublic(user) });
 });
 
-// POST /api/auth/resend-verification
 export const resendVerification = asyncHandler(async (req, res) => {
   if (req.user.emailVerified) {
     return res.json({ success: true, message: 'Email already verified.' });
@@ -174,7 +166,6 @@ export const resendVerification = asyncHandler(async (req, res) => {
   });
 });
 
-// POST /api/auth/forgot-password
 export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
   const user = await User.findOne({ email: String(email).toLowerCase() });
@@ -189,8 +180,6 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const token = randomToken();
   const link = `${publicOrigin(req)}/reset-password?token=${token}`;
 
-  // Send before storing the replacement credential. A failed delivery must
-  // not invalidate a reset link the user may still have in their inbox.
   try {
     await sendPasswordResetEmail(user, link);
   } catch (err) {
@@ -205,7 +194,6 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   return res.json({ ...generic, ...(devCodes() ? { devToken: token, devLink: link } : {}) });
 });
 
-// POST /api/auth/reset-password
 export const resetPassword = asyncHandler(async (req, res) => {
   const { token, password } = req.body;
   const user = await User.findOne({
@@ -224,7 +212,6 @@ export const resetPassword = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Password updated. You can now log in.' });
 });
 
-// PUT /api/auth/password
 export const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, password } = req.body;
   const user = await User.findById(req.user._id).select('+password');
@@ -232,8 +219,7 @@ export const changePassword = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Your current password is not correct.');
   }
   user.password = password;
-  // Revoke every previously issued token, then keep this browser signed in
-  // by handing it a freshly signed token.
+
   user.tokenVersion = Number(user.tokenVersion || 0) + 1;
   await user.save({ validateBeforeSave: false });
   res.json({ success: true, message: 'Password changed successfully.', token: signToken(user) });

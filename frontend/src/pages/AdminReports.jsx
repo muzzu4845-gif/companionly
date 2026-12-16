@@ -19,7 +19,7 @@ export default function AdminReports() {
   const [tab, setTab] = useState('pending');
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [dialog, setDialog] = useState(null); // { report, status }
+  const [dialog, setDialog] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
@@ -46,10 +46,8 @@ export default function AdminReports() {
 
   useEffect(() => {
     load(tab, page);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, page]);
 
-  /** Keep an updated report in the list only while it still matches the tab. */
   const applyUpdated = (id, updated) => {
     setReports((list) => {
       if (tab && updated.status !== tab) return list.filter((r) => r.id !== id);

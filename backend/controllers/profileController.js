@@ -32,7 +32,6 @@ const dobRangeForAge = (minAge, maxAge) => {
   return Object.keys(range).length ? range : null;
 };
 
-/** GET /api/profiles */
 export const listProfiles = asyncHandler(async (req, res) => {
   const {
     q,
@@ -56,7 +55,7 @@ export const listProfiles = asyncHandler(async (req, res) => {
 
   if (req.user) {
     filter._id = { $ne: req.user._id };
-    // Hide companions who blocked the viewer, and anyone the viewer blocked.
+
     filter.blockedUsers = { $nin: [req.user._id] };
     const blockedByViewer = (req.user.blockedUsers || []).map(String);
     if (blockedByViewer.length) filter._id.$nin = blockedByViewer;
@@ -113,7 +112,6 @@ export const listProfiles = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/profiles/meta - filter options */
 export const getMeta = asyncHandler(async (_req, res) => {
   const [cities, interests, languages] = await Promise.all([
     User.distinct('location.city', { role: 'companion', isActive: true, profileVisible: true }),
@@ -132,9 +130,7 @@ export const getMeta = asyncHandler(async (_req, res) => {
   });
 });
 
-/** GET /api/profiles/:id */
 export const getProfile = asyncHandler(async (req, res) => {
-  // +phone is only ever serialised for the owner/admin by toPublic().
   const user = await User.findById(req.params.id).select('+phone');
   if (!user) throw new ApiError(404, 'Profile not found.');
 
@@ -173,7 +169,6 @@ export const getProfile = asyncHandler(async (req, res) => {
   });
 });
 
-/** PUT /api/profiles/:id (owner only) */
 export const updateProfile = asyncHandler(async (req, res) => {
   if (String(req.user._id) !== String(req.params.id) && req.user.role !== 'admin') {
     throw new ApiError(403, 'You can only edit your own profile.');
@@ -204,8 +199,6 @@ export const updateProfile = asyncHandler(async (req, res) => {
   if (bio !== undefined) user.bio = String(bio).slice(0, 1200);
   if (location) {
     user.location = {
-      // Only fall back to the stored value when the field is absent; explicit
-      // empty strings clear the value as the user intended.
       city:
         location.city === undefined
           ? user.location?.city || ''
@@ -231,7 +224,6 @@ export const updateProfile = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Profile updated.', data: user.toPublic(user) });
 });
 
-/** POST /api/profiles/upload */
 export const uploadProfileImage = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'Please choose an image to upload.');
   const url = `/uploads/${req.file.filename}`;
@@ -249,14 +241,12 @@ export const uploadProfileImage = asyncHandler(async (req, res) => {
   try {
     await req.user.save();
   } catch (err) {
-    // Never leave an orphan file behind when persistence fails.
     await cleanup();
     throw err;
   }
   res.status(201).json({ success: true, message: 'Image uploaded.', url, user: req.user.toPublic(req.user) });
 });
 
-/** POST /api/profiles/:id/block  (toggle) */
 export const toggleBlock = asyncHandler(async (req, res) => {
   const target = await User.findById(req.params.id);
   if (!target) throw new ApiError(404, 'Profile not found.');
@@ -273,13 +263,11 @@ export const toggleBlock = asyncHandler(async (req, res) => {
   res.json({ success: true, blocked: !blocked, message: blocked ? 'User unblocked.' : 'User blocked.' });
 });
 
-/** GET /api/profiles/:id/block-status */
 export const getBlockStatus = asyncHandler(async (req, res) => {
   const blocked = req.user.blockedUsers.some((id) => String(id) === String(req.params.id));
   res.json({ success: true, blocked });
 });
 
-/** POST /api/profiles/:id/report */
 export const reportProfile = asyncHandler(async (req, res) => {
   const target = await User.findById(req.params.id);
   if (!target) throw new ApiError(404, 'Profile not found.');
@@ -298,7 +286,6 @@ export const reportProfile = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, message: 'Report submitted. Our moderators will review it.' });
 });
 
-/** POST /api/favorites/:id  (toggle) */
 export const toggleFavorite = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(400, 'Invalid profile id.');
   const companion = await User.findOne({
@@ -319,7 +306,6 @@ export const toggleFavorite = asyncHandler(async (req, res) => {
   return res.status(201).json({ success: true, favorited: true, message: 'Added to favorites.' });
 });
 
-/** GET /api/favorites */
 export const listFavorites = asyncHandler(async (req, res) => {
   const favorites = await Favorite.find({ userId: req.user._id })
     .sort({ createdAt: -1 })
@@ -334,7 +320,7 @@ export const listFavorites = asyncHandler(async (req, res) => {
       .filter((f) => {
         const companion = f.companionId;
         if (!companion) return false;
-        // Favourites must honour the same visibility rules as the public list.
+
         if (companion.role !== 'companion' || !companion.isActive || !companion.profileVisible) return false;
         if (blockedByViewer.has(String(companion._id))) return false;
         return !(companion.blockedUsers || []).some((id) => String(id) === viewerId);

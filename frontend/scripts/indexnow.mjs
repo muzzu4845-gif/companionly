@@ -1,11 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/**
- * Submit every sitemap URL to IndexNow (Bing, Yandex, Seznam, Naver).
- * Requires the key file in frontend/public/<key>.txt to be deployed first.
- * Usage: node scripts/indexnow.mjs [https://site.example]
- */
 const site = (
   process.argv[2] ||
   process.env.VITE_SITE_URL ||

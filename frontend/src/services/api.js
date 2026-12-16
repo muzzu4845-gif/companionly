@@ -13,8 +13,7 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('companionly_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
-    // Remember which session this request belongs to so a late 401 from an old
-    // token cannot sign out a newer login.
+
     config.authToken = token;
   }
   return config;
@@ -45,7 +44,6 @@ export const errorMessage = (error, fallback = 'Something went wrong. Please try
   return data?.message || error?.message || fallback;
 };
 
-/** Resolve an upload path returned by the API to a usable image URL. */
 export const imageUrl = (path, fallback = '') => {
   if (!path) return fallback;
   if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;

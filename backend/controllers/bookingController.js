@@ -28,7 +28,6 @@ const assertParty = (booking, userId) =>
   String(booking.userId?._id || booking.userId) === String(userId) ||
   String(booking.companionId?._id || booking.companionId) === String(userId);
 
-/** POST /api/bookings */
 export const createBooking = asyncHandler(async (req, res) => {
   const { companionId, date, time, activity, location, message = '' } = req.body;
 
@@ -105,7 +104,6 @@ const statusFilter = (status) => {
   return status;
 };
 
-/** GET /api/bookings/my - requests I sent */
 export const myBookings = asyncHandler(async (req, res) => {
   const filter = { userId: req.user._id };
   const status = statusFilter(req.query.status);
@@ -114,7 +112,6 @@ export const myBookings = asyncHandler(async (req, res) => {
   res.json({ success: true, data: bookings.map(shape) });
 });
 
-/** GET /api/bookings/received - requests sent to me (companion) */
 export const receivedBookings = asyncHandler(async (req, res) => {
   if (req.user.role !== 'companion') {
     throw new ApiError(403, 'Only companions receive booking requests.');
@@ -126,7 +123,6 @@ export const receivedBookings = asyncHandler(async (req, res) => {
   res.json({ success: true, data: bookings.map(shape) });
 });
 
-/** GET /api/bookings/:id */
 export const getBooking = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id).populate(POPULATE);
   if (!booking) throw new ApiError(404, 'Booking not found.');
@@ -161,9 +157,6 @@ const transition = (fromStatuses, toStatus, { requireCompanion = false } = {}) =
     };
     if (toStatus === 'cancelled') update.cancelledBy = req.user._id;
 
-    // Conditional write: only the caller that still sees an allowed
-    // predecessor status wins. The loser gets a conflict instead of silently
-    // overwriting the other decision.
     const updated = await Booking.findOneAndUpdate(
       { _id: booking._id, status: { $in: fromStatuses } },
       { $set: update, $unset: { activeKey: 1 } },
@@ -173,10 +166,6 @@ const transition = (fromStatuses, toStatus, { requireCompanion = false } = {}) =
       throw new ApiError(409, 'This request was already updated by someone else. Refresh to see the latest status.');
     }
 
-    // Chat opens once a request is accepted. The connection row is a second
-    // commit, so retry it and roll the acceptance back if it cannot be made
-    // durable: that keeps "accepted" and chat authority in agreement and lets
-    // the companion simply retry.
     if (toStatus === 'accepted') {
       const requester = String(updated.userId?._id || updated.userId);
       const companion = String(updated.companionId?._id || updated.companionId);
@@ -193,8 +182,7 @@ const transition = (fromStatuses, toStatus, { requireCompanion = false } = {}) =
           linked = true;
         } catch (err) {
           lastErr = err;
-          // A concurrent upsert can win the unique index race; retrying turns
-          // that into a normal update.
+
           if (err?.code !== 11000) {
             await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
           }
@@ -222,7 +210,6 @@ export const rejectBooking = transition(['pending'], 'rejected', { requireCompan
 export const cancelBooking = transition(['pending', 'accepted'], 'cancelled');
 export const completeBooking = transition(['accepted'], 'completed', { requireCompanion: true });
 
-/** GET /api/bookings/upcoming - companion's confirmed upcoming meetups */
 export const upcomingBookings = asyncHandler(async (req, res) => {
   const d = new Date();
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

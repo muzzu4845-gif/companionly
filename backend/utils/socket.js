@@ -6,7 +6,6 @@ import { verifyToken } from '../utils/token.js';
 import { canCommunicate } from '../controllers/messageController.js';
 import { consumeMessageQuota } from '../utils/messageQuota.js';
 
-/** userId -> Set<socketId> */
 const connections = new Map();
 
 const addSocket = (userId, socketId) => {
@@ -24,14 +23,8 @@ const removeSocket = (userId, socketId) => {
   return set.size;
 };
 
-/** Event arguments are client-controlled: never destructure a non-object. */
 const asObject = (value) => (value && typeof value === 'object' ? value : {});
 
-/**
- * Accounts whose presence this user is allowed to observe: accepted
- * connections or open bookings, minus anyone either side has blocked.
- * Presence is private; unrelated members must not be able to monitor others.
- */
 const relatedUserIds = async (userId) => {
   const [conns, bookings, me] = await Promise.all([
     Connection.find({
@@ -62,7 +55,6 @@ const relatedUserIds = async (userId) => {
   for (const blocked of me?.blockedUsers || []) ids.delete(String(blocked));
 
   if (ids.size) {
-    // Drop accounts that have blocked this user.
     const blockers = await User.find({ _id: { $in: [...ids] }, blockedUsers: userId })
       .select('_id')
       .lean();
@@ -100,8 +92,6 @@ export const initSocket = (io) => {
     const userId = socket.user.id;
     let joined = false;
 
-    // Existing sockets must honour the token's own expiry, not just the
-    // handshake check.
     let expiryTimer = null;
     if (socket.user.expiresAt) {
       const delay = Math.min(Math.max(socket.user.expiresAt - Date.now(), 0), 2147483647);
@@ -111,8 +101,6 @@ export const initSocket = (io) => {
       }, delay);
     }
 
-    // Register listeners before any await: a disconnect that happens while we
-    // write presence would otherwise be missed forever.
     socket.on('disconnect', () => {
       if (expiryTimer) clearTimeout(expiryTimer);
       if (!joined) return;
@@ -146,8 +134,6 @@ export const initSocket = (io) => {
           return reply({ success: false, message: 'You are sending messages too quickly.' });
         }
 
-        // Match the REST route: unverified senders cannot create messages and
-        // a revoked or suspended session cannot keep sending on an old socket.
         const sender = await User.findById(userId).select('emailVerified isActive tokenVersion');
         if (!sender || !sender.isActive) {
           socket.emit('session:revoked', { reason: 'Account unavailable' });
@@ -196,8 +182,7 @@ export const initSocket = (io) => {
           { senderId: partnerId, receiverId: userId, readStatus: false },
           { $set: { readStatus: true } }
         );
-        // Managing one's own inbox is fine after a block, but notifying the
-        // blocked party is not. Only emit while the pair may still communicate.
+
         if (result.modifiedCount && (await canCommunicate(userId, partnerId))) {
           io.to(`user:${partnerId}`).emit('message:read', { by: userId });
         }
@@ -210,7 +195,6 @@ export const initSocket = (io) => {
       const { receiverId, isTyping } = asObject(payload);
       if (!receiverId) return;
       try {
-        // Blocked or unrelated members must not receive typing signals.
         if (!(await canCommunicate(userId, receiverId))) return;
         socket.to(`user:${receiverId}`).emit('typing', { userId, isTyping: Boolean(isTyping) });
       } catch (err) {
@@ -218,8 +202,6 @@ export const initSocket = (io) => {
       }
     });
 
-    // Admission runs after the handshake so a suspension, token revocation or
-    // disconnect that happened in between cannot leave a socket in the room.
     (async () => {
       const fresh = await User.findById(userId).select('isActive tokenVersion');
       if (
@@ -237,7 +219,6 @@ export const initSocket = (io) => {
       const size = addSocket(userId, socket.id);
       joined = true;
 
-      // Presence is limited to related accounts (connections and bookings).
       const related = await relatedUserIds(userId);
       socket.emit('presence:snapshot', {
         userIds: [...related].filter((id) => connections.has(id)),
@@ -263,10 +244,6 @@ export const initSocket = (io) => {
 
 export const onlineUserIds = () => [...connections.keys()];
 
-/**
- * Force every live socket of an account offline. Used when an administrator
- * suspends the account so the change applies without waiting for reconnect.
- */
 export const disconnectUser = (io, userId, reason = 'Session ended') => {
   if (!io || !userId) return 0;
   const room = `user:${userId}`;

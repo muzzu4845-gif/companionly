@@ -16,8 +16,8 @@ const bookingSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     companionId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    date: { type: String, required: [true, 'Date is required'] }, // YYYY-MM-DD
-    time: { type: String, required: [true, 'Time is required'] }, // HH:mm
+    date: { type: String, required: [true, 'Date is required'] },
+    time: { type: String, required: [true, 'Time is required'] },
     activity: { type: String, enum: ACTIVITIES, required: true },
     location: { type: String, required: [true, 'Meeting location is required'], trim: true, maxlength: 200 },
     message: { type: String, default: '', maxlength: 1000 },
@@ -25,8 +25,6 @@ const bookingSchema = new mongoose.Schema(
     responseMessage: { type: String, default: '', maxlength: 500 },
     respondedAt: { type: Date },
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    // Present only while the request is open; a unique sparse index makes
-    // duplicate open requests impossible even under concurrent submissions.
     activeKey: { type: String, unique: true, sparse: true, select: false },
   },
   { timestamps: true }

@@ -45,10 +45,6 @@ const looksLikeImage = (buf) => {
   return isJpeg || isPng || isWebp;
 };
 
-/**
- * Verifies the uploaded file's magic bytes and removes the temp file when the
- * content is not a real JPG/PNG/WEBP image (client MIME types are not trusted).
- */
 export const validateImageContent = async (req, _res, next) => {
   if (!req.file) return next();
   try {

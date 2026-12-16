@@ -42,15 +42,9 @@ const escapeHtml = (value = '') =>
     "'": '&#39;',
   })[char]);
 
-/**
- * Replace a capture-guarded attribute value with a literal string.
- * A replacer function is required: profile text can contain `$&`/`$'`, which a
- * replacement string would expand and could balloon the response.
- */
 const replaceAttr = (html, pattern, value) =>
   html.replace(pattern, (_match, before, after) => before + escapeHtml(value) + after);
 
-/** Rewrite the SPA shell so crawlers and link previews see route-specific tags. */
 const renderSeoHtml = (html, meta) => {
   let output = html.replace(
     /<title[^>]*>[\s\S]*?<\/title>/,
@@ -82,7 +76,6 @@ const renderSeoHtml = (html, meta) => {
   return output;
 };
 
-/** Home-page FAQ. Must match the visible section in frontend/src/pages/Home.jsx. */
 const HOME_FAQ = [
   {
     q: 'What is Companionly?',
@@ -110,7 +103,6 @@ const HOME_FAQ = [
   },
 ];
 
-/** Site-wide structured data, resolved against the live public origin. */
 const homeJsonLd = (origin) => ({
   '@context': 'https://schema.org',
   '@graph': [
@@ -169,8 +161,6 @@ if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
 
-// Seed avatars ship with the repository so demo/demo-data pages work on hosts
-// with an ephemeral filesystem (free Render instances wipe uploads on deploy).
 app.use(
   '/uploads/seed',
   express.static(path.join(__dirname, 'assets', 'seed'), { maxAge: '7d', fallthrough: true })
@@ -181,9 +171,7 @@ app.get('/api/health', (_req, res) =>
     success: true,
     service: 'companion-booking-api',
     time: new Date().toISOString(),
-    // Render exposes the deployed commit, which makes verifying a rollout easy.
     commit: process.env.RENDER_GIT_COMMIT ? process.env.RENDER_GIT_COMMIT.slice(0, 7) : undefined,
-    // Non-secret summary so a deployment can be checked without shell access.
     mail: {
       configured: mailProvider() !== 'none' && mailProvider() !== 'console',
       provider: mailProvider(),
@@ -199,8 +187,6 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/connections', connectionRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Search-engine files are generated from the live origin, so a deploy without
-// build-time VITE_SITE_URL still advertises the correct public URL.
 const SEO_PAGES = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/explore', priority: '0.9', changefreq: 'daily' },
@@ -208,7 +194,6 @@ const SEO_PAGES = [
   { path: '/login', priority: '0.4', changefreq: 'yearly' },
 ];
 
-/** Cities with dedicated "companions in <city>" landing URLs on the explore page. */
 const SEO_CITIES = ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Kochi', 'Hyderabad', 'Goa', 'Jaipur'];
 const cityExplorePath = (city) => `/explore?city=${encodeURIComponent(city)}`;
 
@@ -229,7 +214,6 @@ app.get('/sitemap.xml', async (req, res) => {
     priority: page.priority,
   }));
 
-  // City-filtered explore pages target "companions in <city>" searches.
   for (const city of SEO_CITIES) {
     entries.push({
       loc: `${origin}${cityExplorePath(city)}`,
@@ -239,7 +223,6 @@ app.get('/sitemap.xml', async (req, res) => {
     });
   }
 
-  // Public companion profiles are the site's main content, so list them too.
   try {
     const profiles = await User.find({
       role: 'companion',
@@ -275,7 +258,6 @@ app.get('/sitemap.xml', async (req, res) => {
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 });
 
-// In production the built frontend can be served by the API server.
 const clientDist = path.resolve(__dirname, '..', 'frontend', 'dist');
 
 const DEFAULT_TITLE = 'Companionly — Find Your Perfect Companion';
@@ -305,15 +287,11 @@ const PUBLIC_META = {
   },
 };
 
-/** Public origin of the current request, so custom domains need no extra config. */
 const siteOrigin = (req) => publicOrigin(req);
 
 if (fs.existsSync(clientDist)) {
-  // index:false so every HTML route passes through the metadata renderer below.
   app.use(express.static(clientDist, { index: false }));
 
-  // Server-rendered metadata for public companion profiles (link previews and
-  // crawlers that do not execute JavaScript receive unique tags).
   app.get('/profiles/:id', async (req, res, next) => {
     try {
       const profile = await User.findOne({
@@ -379,12 +357,9 @@ if (fs.existsSync(clientDist)) {
       description: preset?.description || DEFAULT_DESCRIPTION,
       canonical: `${origin}${pathname === '/' ? '/' : pathname}`,
       image: `${origin}/og-cover.png`,
-      // Only the four public pages should be indexed; private app routes and
-      // unknown URLs stay out of search results.
       noindex: !preset || preset.noindex === true,
     };
 
-    // City landing pages: /explore?city=Mumbai gets its own title and canonical.
     const requestedCity =
       typeof req.query.city === 'string' ? req.query.city.trim().toLowerCase() : '';
     const city =

@@ -48,8 +48,7 @@ export default function Settings() {
     setBusy(true);
     try {
       const { data } = await authApi.changePassword(pw.currentPassword, pw.password);
-      // Changing the password rotates the session version and returns a fresh
-      // token; keep this browser signed in with it.
+
       if (data.token) localStorage.setItem('companionly_token', data.token);
       toast.success(data.message);
       setPw({ currentPassword: '', password: '', confirm: '' });

@@ -5,17 +5,15 @@ import { errorMessage } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 
-/** Loads the signed-in member's favourite ids and exposes a toggle. */
 export const useFavorites = () => {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [ids, setIds] = useState(() => new Set());
   const [loading, setLoading] = useState(false);
-  // True once the user has toggled something locally, so a slower initial
-  // GET cannot overwrite the newer state.
+
   const mutated = useRef(false);
-  // Prevent overlapping toggles on the same profile.
+
   const inFlight = useRef(new Set());
 
   useEffect(() => {

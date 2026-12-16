@@ -1,13 +1,6 @@
 import '../config/env.js';
 import { sendMail, mailProvider } from '../utils/mailer.js';
 
-/**
- * Send a real test email with the configured provider.
- *
- *   npm run mail:test -- you@example.com
- *
- * Uses BREVO_API_KEY (HTTPS API) when present, otherwise SMTP.
- */
 const to = process.argv[2] || process.env.MAIL_TEST_TO;
 if (!to) {
   console.error('Usage: npm run mail:test -- you@example.com');

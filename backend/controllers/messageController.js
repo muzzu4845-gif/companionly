@@ -7,10 +7,6 @@ import { asyncHandler } from '../utils/ApiError.js';
 
 const conversationKey = (a, b) => [String(a), String(b)].sort().join(':');
 
-/**
- * Two members may message each other when they have an accepted connection or
- * any active/previous booking together, and neither has blocked the other.
- */
 export const canCommunicate = async (aId, bId) => {
   const [a, b] = await Promise.all([
     User.findById(aId).select('blockedUsers isActive role'),
@@ -40,7 +36,6 @@ export const canCommunicate = async (aId, bId) => {
   return Boolean(conn || booking);
 };
 
-/** GET /api/messages/conversations */
 export const listConversations = asyncHandler(async (req, res) => {
   const me = req.user._id;
   const messages = await Message.aggregate([
@@ -89,7 +84,6 @@ export const listConversations = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/messages/:userId */
 export const getConversation = asyncHandler(async (req, res) => {
   const otherId = req.params.userId;
   if (!(await canCommunicate(req.user._id, otherId))) {
@@ -99,7 +93,6 @@ export const getConversation = asyncHandler(async (req, res) => {
   const other = await User.findById(otherId);
   if (!other) throw new ApiError(404, 'User not found.');
 
-  // Fetch the newest 500 messages, then reverse so the thread stays chronological.
   const newest = await Message.find({ conversationKey: conversationKey(req.user._id, otherId) })
     .sort({ createdAt: -1 })
     .limit(500);
@@ -130,7 +123,6 @@ export const getConversation = asyncHandler(async (req, res) => {
   });
 });
 
-/** POST /api/messages */
 export const sendMessage = asyncHandler(async (req, res) => {
   const { receiverId, message } = req.body;
   if (!message || !String(message).trim()) throw new ApiError(400, 'Message cannot be empty.');
@@ -169,22 +161,19 @@ export const sendMessage = asyncHandler(async (req, res) => {
   });
 });
 
-/** POST /api/messages/:userId/read */
 export const markRead = asyncHandler(async (req, res) => {
   const result = await Message.updateMany(
     { senderId: req.params.userId, receiverId: req.user._id, readStatus: false },
     { $set: { readStatus: true } }
   );
   const io = req.app.get('io');
-  // The receiver may always tidy their own inbox, but a blocked member must
-  // not be notified.
+
   if (io && result.modifiedCount && (await canCommunicate(req.user._id, req.params.userId))) {
     io.to(`user:${req.params.userId}`).emit('message:read', { by: String(req.user._id) });
   }
   res.json({ success: true, updated: result.modifiedCount });
 });
 
-/** GET /api/messages/unread/count */
 export const unreadCount = asyncHandler(async (req, res) => {
   const count = await Message.countDocuments({ receiverId: req.user._id, readStatus: false });
   res.json({ success: true, count });

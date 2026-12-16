@@ -4,7 +4,7 @@ import { useAuth } from './AuthContext.jsx';
 import { messageApi } from '../services/endpoints.js';
 
 const SocketContext = createContext(null);
-// Same-origin deploys (Render serves the SPA) need no extra configuration.
+
 const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
   (import.meta.env.DEV ? 'http://localhost:5000' : window.location.origin);
@@ -14,7 +14,7 @@ export function SocketProvider({ children }) {
   const [socket, setSocket] = useState(null);
   const [unread, setUnread] = useState(0);
   const [onlineIds, setOnlineIds] = useState(() => new Set());
-  // Ignore unread counts from requests that were overtaken by a newer one.
+
   const unreadRequest = useRef(0);
 
   const refreshUnread = useCallback(async () => {
@@ -24,7 +24,6 @@ export function SocketProvider({ children }) {
       const { data } = await messageApi.unread();
       if (seq === unreadRequest.current) setUnread(data.count);
     } catch {
-      /* ignore */
     }
   }, [user]);
 
@@ -48,7 +47,7 @@ export function SocketProvider({ children }) {
 
     s.on('connect', () => {
       markSelfOnline();
-      // Reconnected or first connected: catch up on anything missed.
+
       refreshUnread();
       window.dispatchEvent(new CustomEvent('chat:resync'));
     });
@@ -69,7 +68,6 @@ export function SocketProvider({ children }) {
       });
     });
     s.on('connect_error', (err) => {
-      // Expired credentials: surface it so the app can ask the user to log in.
       if (/session expired|invalid session|authentication required/i.test(err?.message || '')) {
         window.dispatchEvent(new CustomEvent('auth:expired'));
       }

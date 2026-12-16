@@ -20,7 +20,6 @@ export default function Modal({ open, onClose, title, description, children, foo
         (el) => el.offsetParent !== null || el === document.activeElement
       );
 
-    // Move focus into the dialog so keyboard and screen-reader users land here.
     const initial = focusables()[0] || panelRef.current;
     initial?.focus?.();
 

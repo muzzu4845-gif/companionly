@@ -41,10 +41,6 @@ const upsertLink = (rel, href) => {
   node.setAttribute('href', href);
 };
 
-/**
- * Sets the page title plus the SEO/social metadata that otherwise stays stale
- * in a single-page app. Private routes are automatically marked noindex.
- */
 export const useDocumentTitle = (title, options = {}) => {
   const settings = typeof options === 'string' ? { description: options } : options || {};
   const { description = DEFAULT_DESCRIPTION, noindex } = settings;

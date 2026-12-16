@@ -34,9 +34,9 @@ export default function Messages() {
   const typingTimer = useRef(null);
   const listRequest = useRef(0);
   const threadRequest = useRef(0);
-  // Id of the partner whose thread is currently loaded (null while loading).
+
   const loadedThreadFor = useRef(null);
-  // Messages that arrived over the socket while the REST thread was loading.
+
   const bufferedMessages = useRef([]);
   const sendingRef = useRef(false);
 
@@ -58,7 +58,6 @@ export default function Messages() {
   }, [loadConversations]);
 
   useEffect(() => {
-    // Switching partners: clear typing state and any half-received buffer.
     setTyping(false);
     clearTimeout(typingTimer.current);
     bufferedMessages.current = [];
@@ -103,10 +102,8 @@ export default function Messages() {
       });
 
     return () => {
-      // Invalidate in-flight loads when the partner changes or component unmounts.
       if (reqId === threadRequest.current) threadRequest.current += 1;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   useEffect(() => {
@@ -127,7 +124,6 @@ export default function Messages() {
               : t
           );
         } else {
-          // Thread still loading: hold it until the REST response arrives.
           bufferedMessages.current.push(msg);
         }
         if (String(msg.senderId) === String(userId)) {
@@ -149,7 +145,7 @@ export default function Messages() {
     const onTyping = ({ userId: from, isTyping } = {}) => {
       if (userId && String(from) === String(userId)) setTyping(Boolean(isTyping));
     };
-    // After a reconnect, catch up on messages/conversations missed while offline.
+
     const onResync = () => {
       loadConversations();
       if (userId) {
@@ -212,7 +208,7 @@ export default function Messages() {
             ),
           };
         }
-        // A late ack can arrive after we already reconciled: append it once.
+
         if (t.messages.some((m) => String(m.id) === String(serverMsg.id))) return t;
         return { ...t, messages: [...t.messages, { ...serverMsg, pending: false }] };
       });
@@ -236,7 +232,7 @@ export default function Messages() {
     const fail = (message) => {
       if (settled) return;
       setThread((t) => (t ? { ...t, messages: t.messages.filter((m) => m.id !== optimistic.id) } : t));
-      // Only restore the draft if the user has not started typing something else.
+
       setText((current) => (current ? current : body));
       toast.error(message || 'Message could not be sent.');
       finish();
@@ -266,16 +262,13 @@ export default function Messages() {
       const timeout = setTimeout(() => {
         if (settled) return;
         timedOut = true;
-        // No ack arrived. Do not blindly re-send (could duplicate); ask the
-        // server whether the message actually landed and reconcile.
+
         reconcile();
       }, ACK_TIMEOUT_MS);
 
       socket.emit('message:send', { receiverId: partnerId, message: body }, (res) => {
         clearTimeout(timeout);
         if (res?.success) {
-          // Even if we timed out and failed earlier, a late success means the
-          // message exists server-side: show it without duplicating.
           if (timedOut && settled) replaceOptimistic(res.data);
           else finalise(res.data);
         } else if (!settled) {

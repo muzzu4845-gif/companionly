@@ -9,8 +9,6 @@ export default function ProtectedRoute({ children, roles }) {
 
   if (loading) return <PageSkeleton />;
 
-  // A failed session check is not the same as being signed out: keep the
-  // token and let the user retry instead of bouncing to the login page.
   if (authError && !user) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">

@@ -39,8 +39,7 @@ export default function Explore() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  // Last query string written by this component, to tell our own URL updates
-  // apart from external navigation (navbar "Explore" link, back/forward).
+
   const lastWrittenQuery = useRef(null);
 
   const [filters, setFilters] = useState(() => filtersFromParams(params));
@@ -48,7 +47,7 @@ export default function Explore() {
   const debouncedQ = useDebounce(filters.q, 400);
   const debouncedFilters = useMemo(
     () => ({ ...filters, q: debouncedQ }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [debouncedQ, filters.city, filters.minAge, filters.maxAge, filters.sort, filters.verified, filters.page, filters.interests.join(','), filters.languages.join(','), filters.availability.join(',')]
   );
 
@@ -56,7 +55,6 @@ export default function Explore() {
     profileApi.meta().then(({ data }) => setMeta(data.data)).catch(() => {});
   }, []);
 
-  // Keep the URL shareable
   useEffect(() => {
     const next = new URLSearchParams();
     if (filters.q) next.set('q', filters.q);
@@ -71,11 +69,8 @@ export default function Explore() {
     filters.availability.forEach((d) => next.append('day', d));
     lastWrittenQuery.current = next.toString();
     setParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedFilters]);
 
-  // Apply external URL changes after mount (e.g. Navbar link to /explore
-  // should clear filters, browser back/forward should restore them).
   const queryString = params.toString();
   useEffect(() => {
     if (lastWrittenQuery.current === null) {

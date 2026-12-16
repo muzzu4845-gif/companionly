@@ -58,7 +58,6 @@ export default function AdminUsers() {
       if (v && !(k === 'page' && v === 1)) next.set(k, String(v));
     });
     setParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
   const update = async (user, payload, successMessage) => {

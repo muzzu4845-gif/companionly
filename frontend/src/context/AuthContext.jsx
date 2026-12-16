@@ -9,8 +9,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
-  // Every login/register/boot attempt increments this; late responses from a
-  // previous session are ignored instead of overwriting the current user.
+
   const generation = useRef(0);
 
   const restore = useCallback(async () => {
@@ -33,11 +32,9 @@ export function AuthProvider({ children }) {
       if (gen !== generation.current) return;
       const status = err?.response?.status;
       if (status === 401 || status === 403) {
-        // Token rejected or the account was suspended: end the local session.
         localStorage.removeItem(TOKEN_KEY);
         setUser(null);
       } else {
-        // Transport/5xx failure must not delete a possibly valid token.
         setUser(null);
         setAuthError(errorMessage(err, 'Could not reach the server. Please check your connection and retry.'));
       }
@@ -81,7 +78,6 @@ export function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } catch {
-      /* token may already be invalid */
     }
     localStorage.removeItem(TOKEN_KEY);
     setAuthError('');
@@ -92,7 +88,7 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) return null;
     const { data } = await authApi.me();
-    // Ignore a response that belongs to a session we have already replaced.
+
     if (localStorage.getItem(TOKEN_KEY) !== token) return null;
     setUser(data.user);
     return data.user;
