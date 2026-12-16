@@ -10,7 +10,7 @@
   }
 
   body {
-    @apply overflow-x-hidden bg-white font-sans text-ink antialiased;
+    @apply overflow-x-hidden bg-[#fbf7f1] font-sans text-ink antialiased;
   }
 
   #root {
@@ -24,14 +24,14 @@
   }
 
   ::selection {
-    @apply bg-brand-500/15 text-brand-800;
+    @apply bg-brand-500/20 text-brand-900;
   }
 
   h1,
   h2,
   h3,
   h4 {
-    @apply font-display font-bold tracking-tight text-navy-800 text-balance;
+    @apply font-display tracking-tight text-navy-800 text-balance;
   }
 
   p {
@@ -71,7 +71,7 @@
   }
 
   .glass {
-    @apply border border-white/15 bg-white/10 backdrop-blur-xl;
+    @apply border border-white/15 bg-white/70 backdrop-blur-xl;
   }
 
   .btn {
@@ -89,11 +89,11 @@
   }
 
   .btn-outline {
-    @apply btn border border-navy-800/15 bg-white text-navy-800 hover:border-navy-800/40 hover:bg-mist;
+    @apply btn border border-navy-800/15 bg-white text-navy-800 hover:border-brand-500 hover:bg-brand-50;
   }
 
   .btn-ghost {
-    @apply btn text-navy-700 hover:bg-mist;
+    @apply btn text-navy-700 hover:bg-white hover:text-brand-700;
   }
 
   .btn-danger {
@@ -127,7 +127,7 @@
   }
 
   .section-title {
-    @apply font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-navy-800 sm:text-4xl lg:text-[2.75rem];
+    @apply font-display text-3xl font-semibold leading-[1.08] tracking-tight text-navy-800 sm:text-4xl lg:text-[2.75rem];
   }
 
   .link {
@@ -144,11 +144,11 @@
   }
 
   .nav-link {
-    @apply inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm font-semibold text-navy-700 transition hover:bg-mist hover:text-navy-900;
+    @apply inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm font-semibold text-navy-700 transition hover:bg-white hover:text-brand-700;
   }
 
   .nav-link-active {
-    @apply bg-navy-800 text-white hover:bg-navy-800 hover:text-white;
+    @apply bg-brand-600 text-white hover:bg-brand-600 hover:text-white;
   }
 
   .status-pending {
@@ -182,11 +182,21 @@
   }
 
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .safe-top {
     padding-top: env(safe-area-inset-top);
+  }
+
+  .app-dock-space {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
   }
 }
 

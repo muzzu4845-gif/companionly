@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   FiBookmark,
   FiChevronLeft,
@@ -59,6 +59,10 @@ export default function DiscoverDeck({
   const [likeMessage, setLikeMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [likeError, setLikeError] = useState('');
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-240, 240], [-7, 7]);
+  const likeHint = useTransform(x, [30, 150], [0, 1]);
+  const skipHint = useTransform(x, [-150, -30], [1, 0]);
 
   const profile = profiles[index];
 
@@ -199,11 +203,20 @@ export default function DiscoverDeck({
       <AnimatePresence mode="wait">
         <motion.article
           key={profile.id}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
+          style={{ x, rotate }}
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.55}
+          onDragEnd={(_, info) => {
+            if (info.offset.x > 110) openLike();
+            else if (info.offset.x < -110) skip();
+            x.set(0);
+          }}
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -12, scale: 0.98 }}
           transition={{ duration: 0.22 }}
-          className="overflow-hidden rounded-[2rem] border border-navy-800/10 bg-white shadow-card"
+          className="touch-pan-y overflow-hidden rounded-[2rem] border border-navy-800/10 bg-white shadow-card"
         >
           <div className="relative bg-mist">
             <div className="relative aspect-[4/4.6] w-full overflow-hidden sm:aspect-[4/4.2]">
@@ -261,6 +274,19 @@ export default function DiscoverDeck({
                   </div>
                 </>
               ) : null}
+
+              <motion.span
+                style={{ opacity: likeHint }}
+                className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 -rotate-12 rounded-2xl border-4 border-brand-500 bg-white/90 px-4 py-2 font-display text-xl font-bold text-brand-700 shadow-card"
+              >
+                Like
+              </motion.span>
+              <motion.span
+                style={{ opacity: skipHint }}
+                className="pointer-events-none absolute right-4 top-1/2 z-10 -translate-y-1/2 rotate-12 rounded-2xl border-4 border-navy-500 bg-white/90 px-4 py-2 font-display text-xl font-bold text-navy-700 shadow-card"
+              >
+                Skip
+              </motion.span>
 
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent px-5 pb-5 pt-20 text-white">
                 <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">
@@ -335,7 +361,11 @@ export default function DiscoverDeck({
         </motion.article>
       </AnimatePresence>
 
-      <div className="sticky bottom-3 z-20 mt-4 flex items-center justify-center gap-4 rounded-full border border-navy-800/10 bg-white/95 p-3 shadow-card backdrop-blur">
+      <p className="mt-3 text-center text-[11px] font-medium text-navy-500">
+        Swipe left to skip · swipe right to like
+      </p>
+
+      <div className="sticky bottom-[calc(82px+env(safe-area-inset-bottom))] z-20 mt-3 flex items-center justify-center gap-3 rounded-full border border-navy-800/10 bg-white/95 p-2.5 shadow-card backdrop-blur">
         <button
           type="button"
           onClick={skip}

@@ -112,7 +112,9 @@ export default function DashboardLayout() {
               Always meet in public places and tell a friend where you are going. Never share financial details.
             </p>
             <Link to="/#safety" className="mt-3 inline-block text-xs font-semibold text-white/90 underline-offset-4 hover:underline">
-              Read safety guidelines →
+              <Link to="/#safety" className="mt-3 inline-block text-xs font-semibold text-white/90 underline-offset-4 hover:underline">
+                Read safety guidelines →
+              </Link>
             </Link>
           </div>
         </aside>

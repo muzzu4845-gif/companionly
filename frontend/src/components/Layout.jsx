@@ -2,6 +2,8 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from './Navbar.jsx';
 import Footer from './Footer.jsx';
+import AppTabBar from './AppTabBar.jsx';
+import InstallBanner from './InstallBanner.jsx';
 
 export function ScrollToHash() {
   const { hash, pathname } = useLocation();
@@ -22,12 +24,16 @@ export function ScrollToHash() {
 
 export default function Layout() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="app-dock-space flex min-h-screen flex-col">
       <Navbar />
       <main className="flex-1">
         <Outlet />
       </main>
-      <Footer />
+      <div className="hidden sm:block">
+        <Footer />
+      </div>
+      <InstallBanner />
+      <AppTabBar />
     </div>
   );
 }
