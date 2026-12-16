@@ -23,6 +23,34 @@ import Avatar from '../components/Avatar.jsx';
 
 const SITE = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
 
+/** Keep in sync with HOME_FAQ in backend/server.js (server-rendered JSON-LD). */
+const HOME_FAQ = [
+  {
+    q: 'What is Companionly?',
+    a: 'Companionly is an 18+ social companionship platform. Members find verified companions for public social plans such as coffee, dinner, movies, events, shopping and city outings. Sexual services are not offered or allowed.',
+  },
+  {
+    q: 'Is Companionly a dating app or an escort service?',
+    a: 'Neither. Companionly is for consensual, non-sexual social company in public places. Sexual solicitations, harassment and anyone under 18 are removed. Companions set their own availability and can decline any request.',
+  },
+  {
+    q: 'How are companions verified?',
+    a: 'Every member must verify their email before sending requests or messages. Companion profiles can also carry an identity-verified badge, and moderators review reports and profiles. Look for the verified badge before you plan a meetup.',
+  },
+  {
+    q: 'How much does a meetup cost?',
+    a: "Creating an account and browsing profiles is free. Companionly never processes payments and never asks for money on a companion's behalf. Any costs for a plan are agreed directly between adults, and payment should never be sent through the platform.",
+  },
+  {
+    q: 'Where is Companionly available?',
+    a: 'Companions are listed in Mumbai, Bengaluru, Delhi, Pune, Kochi, Hyderabad, Goa and Jaipur, with new cities added as verified companions join. You can filter by city, interests, languages and availability.',
+  },
+  {
+    q: 'Are my profile and chats private?',
+    a: 'Yes. Profiles are visible only when members choose to be listed, chats are limited to accepted connections and bookings, and you can block or report anyone. Email verification is required before you can send messages.',
+  },
+];
+
 const HOME_JSON_LD = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -52,8 +80,17 @@ const HOME_JSON_LD = {
       name: 'Social companionship meetups',
       serviceType: 'Non-sexual social companionship',
       provider: { '@id': `${SITE}/#organization` },
-      areaServed: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Goa'],
+      areaServed: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Kochi', 'Hyderabad', 'Goa', 'Jaipur'],
       audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${SITE}/#faq`,
+      mainEntity: HOME_FAQ.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
     },
   ],
 };
@@ -425,6 +462,30 @@ export default function Home() {
                 <FiArrowRight className="h-4 w-4" />
               </span>
             </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="container-page mt-24 scroll-mt-24">
+        <div className="max-w-2xl">
+          <span className="chip">Common questions</span>
+          <h2 className="section-title mt-3">Frequently asked questions</h2>
+          <p className="mt-2 text-sm text-navy-500">
+            What Companionly is, how verification works and how to stay safe when you meet.
+          </p>
+        </div>
+        <div className="mt-8 grid gap-3 lg:grid-cols-2">
+          {HOME_FAQ.map((item) => (
+            <details key={item.q} className="card group p-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-base font-bold text-navy-800">
+                {item.q}
+                <span className="text-brand-600 transition group-open:rotate-45" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <p className="mt-3 text-sm leading-relaxed text-navy-500">{item.a}</p>
+            </details>
           ))}
         </div>
       </section>

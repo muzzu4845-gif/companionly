@@ -82,6 +82,34 @@ const renderSeoHtml = (html, meta) => {
   return output;
 };
 
+/** Home-page FAQ. Must match the visible section in frontend/src/pages/Home.jsx. */
+const HOME_FAQ = [
+  {
+    q: 'What is Companionly?',
+    a: 'Companionly is an 18+ social companionship platform. Members find verified companions for public social plans such as coffee, dinner, movies, events, shopping and city outings. Sexual services are not offered or allowed.',
+  },
+  {
+    q: 'Is Companionly a dating app or an escort service?',
+    a: 'Neither. Companionly is for consensual, non-sexual social company in public places. Sexual solicitations, harassment and anyone under 18 are removed. Companions set their own availability and can decline any request.',
+  },
+  {
+    q: 'How are companions verified?',
+    a: 'Every member must verify their email before sending requests or messages. Companion profiles can also carry an identity-verified badge, and moderators review reports and profiles. Look for the verified badge before you plan a meetup.',
+  },
+  {
+    q: 'How much does a meetup cost?',
+    a: 'Creating an account and browsing profiles is free. Companionly never processes payments and never asks for money on a companion\'s behalf. Any costs for a plan are agreed directly between adults, and payment should never be sent through the platform.',
+  },
+  {
+    q: 'Where is Companionly available?',
+    a: 'Companions are listed in Mumbai, Bengaluru, Delhi, Pune, Kochi, Hyderabad, Goa and Jaipur, with new cities added as verified companions join. You can filter by city, interests, languages and availability.',
+  },
+  {
+    q: 'Are my profile and chats private?',
+    a: 'Yes. Profiles are visible only when members choose to be listed, chats are limited to accepted connections and bookings, and you can block or report anyone. Email verification is required before you can send messages.',
+  },
+];
+
 /** Site-wide structured data, resolved against the live public origin. */
 const homeJsonLd = (origin) => ({
   '@context': 'https://schema.org',
@@ -112,8 +140,17 @@ const homeJsonLd = (origin) => ({
       name: 'Social companionship meetups',
       serviceType: 'Non-sexual social companionship',
       provider: { '@id': `${origin}/#organization` },
-      areaServed: ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Goa'],
+      areaServed: SEO_CITIES,
       audience: { '@type': 'PeopleAudience', suggestedMinAge: 18 },
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${origin}/#faq`,
+      mainEntity: HOME_FAQ.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
     },
   ],
 });
@@ -171,6 +208,10 @@ const SEO_PAGES = [
   { path: '/login', priority: '0.4', changefreq: 'yearly' },
 ];
 
+/** Cities with dedicated "companions in <city>" landing URLs on the explore page. */
+const SEO_CITIES = ['Mumbai', 'Bengaluru', 'Delhi', 'Pune', 'Kochi', 'Hyderabad', 'Goa', 'Jaipur'];
+const cityExplorePath = (city) => `/explore?city=${encodeURIComponent(city)}`;
+
 app.get('/robots.txt', (req, res) => {
   const origin = siteOrigin(req);
   res.type('text/plain').send(
@@ -187,6 +228,16 @@ app.get('/sitemap.xml', async (req, res) => {
     changefreq: page.changefreq,
     priority: page.priority,
   }));
+
+  // City-filtered explore pages target "companions in <city>" searches.
+  for (const city of SEO_CITIES) {
+    entries.push({
+      loc: `${origin}${cityExplorePath(city)}`,
+      lastmod: today,
+      changefreq: 'daily',
+      priority: '0.8',
+    });
+  }
 
   // Public companion profiles are the site's main content, so list them too.
   try {
@@ -322,15 +373,35 @@ if (fs.existsSync(clientDist)) {
     const pathname = req.path.replace(/\/+$/, '') || '/';
     const preset = PUBLIC_META[pathname];
     const html = fs.readFileSync(path.join(clientDist, 'index.html'), 'utf8');
+
+    let meta = {
+      title: preset?.title || DEFAULT_TITLE,
+      description: preset?.description || DEFAULT_DESCRIPTION,
+      canonical: `${origin}${pathname === '/' ? '/' : pathname}`,
+      image: `${origin}/og-cover.png`,
+      // Only the four public pages should be indexed; private app routes and
+      // unknown URLs stay out of search results.
+      noindex: !preset || preset.noindex === true,
+    };
+
+    // City landing pages: /explore?city=Mumbai gets its own title and canonical.
+    const requestedCity =
+      typeof req.query.city === 'string' ? req.query.city.trim().toLowerCase() : '';
+    const city =
+      pathname === '/explore' ? SEO_CITIES.find((c) => c.toLowerCase() === requestedCity) : null;
+    if (city) {
+      meta = {
+        ...meta,
+        title: `Companions in ${city} · Companionly`,
+        description: `Find verified 18+ companions in ${city} for coffee, dinner, movies, events and city outings. Compare interests, languages and availability, then send a consent-based meetup request.`,
+        canonical: `${origin}${cityExplorePath(city)}`,
+        noindex: false,
+      };
+    }
+
     res.type('html').send(
       renderSeoHtml(html, {
-        title: preset?.title || DEFAULT_TITLE,
-        description: preset?.description || DEFAULT_DESCRIPTION,
-        canonical: `${origin}${pathname === '/' ? '/' : pathname}`,
-        image: `${origin}/og-cover.png`,
-        // Only the four public pages should be indexed; private app routes and
-        // unknown URLs stay out of search results.
-        noindex: !preset || preset.noindex === true,
+        ...meta,
         ...(pathname === '/' ? { jsonLd: homeJsonLd(origin), jsonLdId: 'jsonld-home' } : {}),
       })
     );
